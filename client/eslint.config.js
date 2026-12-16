@@ -17,5 +17,12 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      'no-unused-vars': 'warn',
+      'no-console': 'warn',
+      eqeqeq: 'error',
+      'no-duplicate-imports': 'error',
+      curly: ['error', 'all'],
+    },
   },
 ])

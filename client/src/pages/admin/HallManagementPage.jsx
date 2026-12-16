@@ -4,5 +4,5 @@ export default function HallManagementPage() {
       <h1>ניהול אולמות (Admin)</h1>
       <p>כאן מנהלת האולם תגדיר אזורים, שורות, מושבים ומחירים.</p>
     </div>
-  );
+  )
 }

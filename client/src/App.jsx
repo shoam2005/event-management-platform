@@ -1,11 +1,18 @@
-import { Routes, Route, Link, Navigate } from 'react-router-dom';
-import EventSeatingPage from './pages/EventSeatingPage.jsx';
-import HallManagementPage from './pages/admin/HallManagementPage.jsx';
+import { Routes, Route, Link, Navigate } from 'react-router-dom'
+import EventSeatingPage from './pages/EventSeatingPage.jsx'
+import HallManagementPage from './pages/admin/HallManagementPage.jsx'
 
 export default function App() {
   return (
     <div dir="rtl">
-      <nav style={{ display: 'flex', gap: '16px', padding: '14px 24px', borderBottom: '1px solid #e5e7eb' }}>
+      <nav
+        style={{
+          display: 'flex',
+          gap: '16px',
+          padding: '14px 24px',
+          borderBottom: '1px solid #e5e7eb',
+        }}
+      >
         <Link to="/seating">מפת ישיבה</Link>
         <Link to="/admin/halls">ניהול אולמות</Link>
       </nav>
@@ -19,5 +26,5 @@ export default function App() {
         </Routes>
       </main>
     </div>
-  );
+  )
 }

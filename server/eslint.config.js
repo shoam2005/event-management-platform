@@ -12,6 +12,7 @@ export default defineConfig([
     },
     rules: {
       'no-console': 'warn',
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       eqeqeq: ['error', 'always'],
       'no-duplicate-imports': 'error',
       curly: ['error', 'all'],

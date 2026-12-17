@@ -1,4 +1,3 @@
-
 import express from 'express'
 import dotenv from 'dotenv'
 import connectDB from './config/db.js'
@@ -10,11 +9,13 @@ const app = express()
 const PORT = process.env.PORT || 3000
 
 const logger = (req, res, next) => {
+  // eslint-disable-next-line no-console
   console.log(`${req.method} ${req.url}`)
   next()
 }
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = (err, req, res, _next) => {
+  // eslint-disable-next-line no-console
   console.error(err)
   res.status(500).json({
     message: 'Internal Server Error',

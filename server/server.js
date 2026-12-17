@@ -1,6 +1,8 @@
+
 import express from 'express'
 import dotenv from 'dotenv'
 import connectDB from './config/db.js'
+import hallRoutes from "./routes/hallRoutes.js";
 import cors from 'cors'
 
 dotenv.config()
@@ -32,6 +34,8 @@ app.get('/api/health', (req, res) => {
     message: 'server is running',
   })
 })
+app.use('/api/halls',hallRoutes);
+
 
 app.use((req, res) => {
   res.status(404).json({

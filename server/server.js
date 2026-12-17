@@ -2,6 +2,8 @@
 import express from "express";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
+import hallRoutes from "./routes/hallRoutes.js";
+import errorHandler from "./middleware/errorMiddleware.js"; 
 
 dotenv.config();
 
@@ -15,6 +17,10 @@ app.get("/api/health", (req, res) => {
         message: "server is running",
     });
 });
+
+app.use('/api/halls',hallRoutes);
+
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
 

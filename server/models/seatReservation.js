@@ -1,0 +1,31 @@
+import mongoose from 'mongoose'
+
+const seatReservationSchema = new mongoose.Schema({
+  eventId: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+  },
+  seatId: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+  },
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+  expiresAt: {
+    type: Date,
+    required: true,
+  },
+})
+
+seatReservationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+seatReservationSchema.index({ eventId: 1, seatId: 1 }, { unique: true })
+
+const SeatReservation = mongoose.model('SeatReservation', seatReservationSchema)
+
+export default SeatReservation

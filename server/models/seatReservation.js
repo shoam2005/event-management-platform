@@ -3,14 +3,17 @@ import mongoose from 'mongoose'
 const seatReservationSchema = new mongoose.Schema({
   eventId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Event',
     required: true,
   },
   seatId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Seat',
     required: true,
   },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
     required: true,
   },
   createdAt: {

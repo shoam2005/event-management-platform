@@ -4,14 +4,17 @@ import mongoose from 'mongoose'
 const orderSchema = new mongoose.Schema({
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
     required: true
   },
   eventId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Event',
     required: true
   },
   seatIds: [{
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Seat',
     required: true
   }],
   totalAmount: {
@@ -20,6 +23,7 @@ const orderSchema = new mongoose.Schema({
   },
   paymentId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Payment',
     required: true
   },
   createdAt: {

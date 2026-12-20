@@ -4,18 +4,22 @@ import mongoose from 'mongoose'
 const ticketSchema = new mongoose.Schema({
   orderId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order',
     required: true
   },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
     required: true
   },
   eventId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Event',
     required: true
   },
   seatId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Seat',
     required: true
   },
   ticketCode: {

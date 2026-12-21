@@ -82,3 +82,51 @@ export async function createHold(req, res) {
     })
   }
 }
+
+export async function deleteHold(req, res) {
+  try {
+    const { seatId, eventId, customerId } = req.body
+
+    if (!seatId || !eventId || !customerId) {
+      return res.status(400).json({
+        message: 'All fields are required',
+      })
+    }
+
+     if (
+      !mongoose.Types.ObjectId.isValid(eventId) ||
+      !mongoose.Types.ObjectId.isValid(seatId) ||
+      !mongoose.Types.ObjectId.isValid(customerId)
+    ) {
+      return res.status(400).json({
+        message: 'Invalid ID format',
+      })
+    }
+
+    const reservation = await SeatReservation.findOne({
+      seatId,
+      eventId,
+      customerId,
+    })
+
+    if (!reservation) {
+      return res.status(404).json({
+        message: 'The seat does not exist or is not locked by this customer',
+      })
+    }
+
+    await SeatReservation.deleteOne({
+      _id: reservation._id,
+    })
+
+    return res.status(200).json({
+      message: 'Seat hold cancelled successfully',
+    })
+  } catch (error) {
+    console.error(error)
+
+    return res.status(500).json({
+      message: 'Server error',
+    })
+  }
+}

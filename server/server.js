@@ -3,6 +3,7 @@ import dotenv from 'dotenv'
 import connectDB from './config/db.js'
 import hallRoutes from './routes/hallRoutes.js'
 import authRoutes from './routes/authRoutes.js'
+import eventRoutes from "./routes/eventRoutes.js";
 import cors from 'cors'
 
 dotenv.config()
@@ -11,17 +12,17 @@ const app = express()
 const PORT = process.env.PORT || 3000
 
 const logger = (req, res, next) => {
-  // eslint-disable-next-line no-console
-  console.log(`${req.method} ${req.url}`)
-  next()
+    // eslint-disable-next-line no-console
+    console.log(`${req.method} ${req.url}`)
+    next()
 }
 
 const errorHandler = (err, req, res, _next) => {
-  // eslint-disable-next-line no-console
-  console.error(err)
-  res.status(500).json({
-    message: 'Internal Server Error',
-  })
+    // eslint-disable-next-line no-console
+    console.error(err)
+    res.status(500).json({
+        message: 'Internal Server Error',
+    })
 }
 
 app.use(cors({ origin: 'http://localhost:5174' }))
@@ -34,28 +35,31 @@ app.use('/api/auth', authRoutes)
 // Hall routes
 app.use('/api/halls', hallRoutes)
 
+// Event routes
+app.use("/api/events", eventRoutes);
+
 app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'OK',
-    message: 'server is running',
-  })
+    res.status(200).json({
+        status: 'OK',
+        message: 'server is running',
+    })
 })
 
 app.use((req, res) => {
-  res.status(404).json({
-    message: 'Route not found',
-  })
+    res.status(404).json({
+        message: 'Route not found',
+    })
 })
 
 app.use(errorHandler)
 
 const startServer = async () => {
-  await connectDB()
+    await connectDB()
 
-  app.listen(PORT, () => {
-    // eslint-disable-next-line no-console
-    console.log(`Server is running on port ${PORT}`)
-  })
+    app.listen(PORT, () => {
+        // eslint-disable-next-line no-console
+        console.log(`Server is running on port ${PORT}`)
+    })
 }
 
 startServer()

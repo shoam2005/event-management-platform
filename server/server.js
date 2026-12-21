@@ -3,7 +3,9 @@ import dotenv from 'dotenv'
 import connectDB from './config/db.js'
 import hallRoutes from './routes/hallRoutes.js'
 import authRoutes from './routes/authRoutes.js'
-import eventRoutes from "./routes/eventRoutes.js";
+import eventRoutes from "./routes/eventRoutes.js"
+import holdRoutes from './routes/holdRoutes.js'
+import seatRoutes from './routes/seatRoutes.js'
 import cors from 'cors'
 
 dotenv.config()
@@ -25,7 +27,7 @@ const errorHandler = (err, req, res, _next) => {
     })
 }
 
-app.use(cors({ origin: 'http://localhost:5174' }))
+app.use(cors())
 app.use(express.json())
 app.use(logger)
 
@@ -37,6 +39,12 @@ app.use('/api/halls', hallRoutes)
 
 // Event routes
 app.use("/api/events", eventRoutes);
+
+// Hold routes
+app.use('/api/holds', holdRoutes)
+
+// Seat routes
+app.use('/api/seats', seatRoutes)
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({

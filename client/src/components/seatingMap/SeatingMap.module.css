@@ -1,0 +1,162 @@
+.hallShell {
+  direction: rtl;
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #f5f2eb;
+  border: 2px solid #94a3b8;
+  border-radius: 22px;
+  color: #0f172a;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.header p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.legendBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.legendChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.legendDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.zoomControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.zoomControls button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid #94a3b8;
+  background: #f1f5f9;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.svgViewport {
+  width: 100%;
+  overflow: auto;
+  background: #faf9f6;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 12px 0;
+}
+
+.hallSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: transform 0.15s ease;
+}
+
+.stageText {
+  font-size: 20px;
+  font-weight: 800;
+  fill: #1e293b;
+}
+
+.barrierText {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #475569;
+  letter-spacing: 1px;
+}
+
+.zoneTitle {
+  font-size: 15px;
+  font-weight: 800;
+  fill: #0f172a;
+}
+
+.aisleText {
+  font-size: 12px;
+  font-weight: 800;
+  fill: #475569;
+}
+
+.boothText {
+  font-size: 13px;
+  font-weight: 800;
+  fill: #1e293b;
+}
+
+.exitText {
+  font-size: 12px;
+  font-weight: 800;
+  fill: #334155;
+}
+
+.rowLabelSvg {
+  font-size: 10px;
+  font-weight: 800;
+  fill: #475569;
+}
+
+.seatGroup {
+  cursor: pointer;
+}
+
+.seatGroup:hover rect {
+  filter: brightness(1.12);
+}
+
+.seatDisabled {
+  cursor: not-allowed;
+  opacity: 0.92;
+}
+
+.seatText {
+  font-size: 8.5px;
+  font-weight: 800;
+  user-select: none;
+  pointer-events: none;
+}

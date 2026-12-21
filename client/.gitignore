@@ -22,3 +22,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+#קבצים זמניים בשביל הרכבת מפת האולם
+mockSeatingData.js

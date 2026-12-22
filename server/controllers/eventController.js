@@ -3,31 +3,52 @@ import Event from "../models/Event.js";
 import Seat from "../models/Seat.js";
 import SeatReservation from "../models/seatReservation.js";
 
+
+
+
 // שליפת כל האירועים ממסד הנתונים
 export const getEvents = async (req, res, next) => {
-  try {
-    const events = await Event.find();
+    try {
+        const events = await Event.find({
+            status: "upcoming",
+            eventDate: { $gte: new Date() },
+        });
 
-    return res.status(200).json({
-      count: events.length,
-      events,
-    });
-  } catch (error) {
-    return next(error);
-  }
+        return res.status(200).json({
+            count: events.length,
+            events,
+        });
+    } catch (error) {
+        return next(error);
+    }
+
 };
 
 // שליפת אירוע מסוים לפי המזהה שלו
 export const getEventById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
+    try {
+        const { id } = req.params;
 
-    const event = await Event.findById(id);
+        // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(404).json({
+                message: "Event not found",
+            });
+        }
 
-    if (!event) {
-      return res.status(404).json({
-        message: "Event not found",
-      });
+        const event = await Event.findById(id);
+
+        if (!event) {
+            return res.status(404).json({
+                message: "Event not found",
+            });
+        }
+
+        return res.status(200).json({
+            event,
+        });
+    } catch (error) {
+        return next(error);
     }
 
     return res.status(200).json({

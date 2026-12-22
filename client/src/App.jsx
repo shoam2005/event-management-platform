@@ -20,6 +20,7 @@ export default function App() {
       <main style={{ padding: '24px' }}>
         <Routes>
           <Route path="/" element={<Navigate to="/seating" replace />} />
+          <Route path="/events/:eventId/seating" element={<EventSeatingPage />} />
           <Route path="/seating" element={<EventSeatingPage />} />
           <Route path="/admin/halls" element={<HallManagementPage />} />
           <Route path="*" element={<h2>404 - העמוד לא נמצא</h2>} />

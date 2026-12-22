@@ -87,7 +87,10 @@ export default function SeatingMap({
   areas = [],
   zones = [],
   occupiedSeats = [],
+  heldSeats = [],
   selectedSeats = [],
+  seatMetaByKey = {},
+  pendingKeys = new Set(),
   onToggleSeat,
   isLoading = false,
   error = null,
@@ -103,6 +106,16 @@ export default function SeatingMap({
         )
       ),
     [occupiedSeats]
+  );
+
+  const heldSet = useMemo(
+    () =>
+      new Set(
+        heldSeats.map((s) =>
+          buildSeatKey(s.zoneName, s.rowNumber, s.seatNumber)
+        )
+      ),
+    [heldSeats]
   );
 
   const selectedSet = useMemo(
@@ -128,10 +141,6 @@ export default function SeatingMap({
     }
     return map;
   }, [sourceAreas]);
-
-  if (isLoading) return <p>טוען מפת ישיבה...</p>;
-  if (error) return <p>שגיאה: {error}</p>;
-  if (!sourceAreas.length) return <p>אין נתוני אזורים לאולם.</p>;
 
   const CX = 600;
   const CY = -25;
@@ -178,6 +187,7 @@ export default function SeatingMap({
             areaName,
             rowNumber: row.rowNumber,
             seatNumber: seat.seatNumber,
+            seatId: seat.seatId || seat._id || null,
             isAccessible: Boolean(seat.isAccessible),
             x: pos.x,
             y: pos.y,
@@ -207,6 +217,7 @@ export default function SeatingMap({
             areaName,
             rowNumber: row.rowNumber,
             seatNumber: seat.seatNumber,
+            seatId: seat.seatId || seat._id || null,
             isAccessible: Boolean(seat.isAccessible),
             x: pos.x,
             y: pos.y,
@@ -231,6 +242,7 @@ export default function SeatingMap({
             areaName,
             rowNumber: row.rowNumber,
             seatNumber: seat.seatNumber,
+            seatId: seat.seatId || seat._id || null,
             isAccessible: Boolean(seat.isAccessible),
             x: pos.x,
             y: pos.y,
@@ -258,6 +270,7 @@ export default function SeatingMap({
             areaName,
             rowNumber: row.rowNumber,
             seatNumber: seat.seatNumber,
+            seatId: seat.seatId || seat._id || null,
             isAccessible: Boolean(seat.isAccessible),
             x: 245 + sIdx * 24,
             y: yBase + curve,
@@ -273,6 +286,7 @@ export default function SeatingMap({
             areaName,
             rowNumber: row.rowNumber,
             seatNumber: seat.seatNumber,
+            seatId: seat.seatId || seat._id || null,
             isAccessible: Boolean(seat.isAccessible),
             x: 482 + sIdx * 26,
             y: yBase + curve,
@@ -287,6 +301,7 @@ export default function SeatingMap({
             areaName,
             rowNumber: row.rowNumber,
             seatNumber: seat.seatNumber,
+            seatId: seat.seatId || seat._id || null,
             isAccessible: Boolean(seat.isAccessible),
             x: 858 + sIdx * 24,
             y: yBase + curve,
@@ -299,14 +314,21 @@ export default function SeatingMap({
     return { items, rowLabels };
   }, [areasByCode]);
 
-  const handleSeatActivate = (item, isOccupied) => {
-    if (isOccupied) return;
+  if (isLoading) return <p>טוען מפת ישיבה...</p>;
+  if (error) return <p>שגיאה: {error}</p>;
+  if (!sourceAreas.length) return <p>אין נתוני אזורים לאולם.</p>;
+
+  const handleSeatActivate = (item, isBlocked, seatMeta) => {
+    if (isBlocked) return;
     onToggleSeat?.({
-      areaId: item.areaName,
+      seatId: seatMeta?.seatId || item.seatId || null,
+      areaId: seatMeta?.areaId || item.areaName,
       zoneName: item.areaName,
       rowNumber: item.rowNumber,
       seatNumber: item.seatNumber,
       isAccessible: item.isAccessible,
+      holdId: seatMeta?.holdId || null,
+      holdExpiresAt: seatMeta?.holdExpiresAt || null,
     });
   };
 
@@ -324,6 +346,9 @@ export default function SeatingMap({
           </span>
           <span className={styles.legendChip}>
             <i className={styles.legendDot} style={{ background: '#dc2626' }} /> תפוס
+          </span>
+          <span className={styles.legendChip}>
+            <i className={styles.legendDot} style={{ background: '#f59e0b' }} /> נעול זמנית
           </span>
           <span className={styles.legendChip}>
             <i className={styles.legendDot} style={{ background: '#facc15' }} /> נבחר
@@ -455,8 +480,13 @@ export default function SeatingMap({
           {/* 500 מושבים אינטראקטיביים */}
           {positionedSeats.items.map((item) => {
             const key = buildSeatKey(item.areaName, item.rowNumber, item.seatNumber);
-            const isOccupied = occupiedSet.has(key);
+            const seatMeta = seatMetaByKey[key] || null;
+            const isPending = pendingKeys instanceof Set && pendingKeys.has(key);
+            const isOccupied = occupiedSet.has(key) || seatMeta?.status === 'occupied';
             const isSelected = selectedSet.has(key);
+            const isHeldByOther =
+              !isSelected && (heldSet.has(key) || seatMeta?.status === 'held');
+            const isBlocked = isOccupied || isHeldByOther || isPending;
             const palette = getZonePalette(item.code);
 
             let stateKey = 'available';
@@ -468,6 +498,10 @@ export default function SeatingMap({
               stateKey = 'occupied';
               statusLabel = 'תפוס';
               fill = '#dc2626';
+            } else if (isHeldByOther) {
+              stateKey = 'held';
+              statusLabel = 'נעול זמנית';
+              fill = '#f59e0b';
             } else if (isSelected && item.isAccessible) {
               stateKey = 'accessibleSelected';
               statusLabel = 'נגיש ונבחר';
@@ -489,16 +523,16 @@ export default function SeatingMap({
                 key={key}
                 transform={`translate(${item.x.toFixed(1)}, ${item.y.toFixed(1)}) rotate(${item.angle.toFixed(1)})`}
                 role="button"
-                tabIndex={isOccupied ? -1 : 0}
-                aria-disabled={isOccupied}
+                tabIndex={isBlocked ? -1 : 0}
+                aria-disabled={isBlocked}
                 data-seat-state={stateKey}
                 aria-label={`${item.areaName} שורה ${item.rowNumber} מושב ${item.seatNumber} ${statusLabel}`}
-                className={`${styles.seatGroup} ${isOccupied ? styles.seatDisabled : ''}`}
-                onClick={() => handleSeatActivate(item, isOccupied)}
+                className={`${styles.seatGroup} ${isBlocked ? styles.seatDisabled : ''}`}
+                onClick={() => handleSeatActivate(item, isBlocked, seatMeta)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    handleSeatActivate(item, isOccupied);
+                    handleSeatActivate(item, isBlocked, seatMeta);
                   }
                 }}
               >

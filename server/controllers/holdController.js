@@ -1,12 +1,21 @@
-import mongoose from 'mongoose'
-import Seat from '../models/Seat.js'
-import SeatReservation from '../models/seatReservation.js'
+import mongoose from "mongoose"
+import SeatReservation from "../models/seatReservation.js"
+import Seat from "../models/Seat.js"
+
 
 export async function createHold(req, res) {
-  try {
-    const { eventId, seatId, customerId } = req.body
+  let session
 
-    if (!eventId || !seatId || !customerId) {
+  try {
+    const { eventId, customerId, seatIds } = req.body
+
+    // בדיקת תקינות נתונים
+    if (
+      !eventId ||
+      !customerId ||
+      !Array.isArray(seatIds) ||
+      seatIds.length === 0
+    ) {
       return res.status(400).json({
         message: 'All fields are required',
       })
@@ -14,64 +23,150 @@ export async function createHold(req, res) {
 
     if (
       !mongoose.Types.ObjectId.isValid(eventId) ||
-      !mongoose.Types.ObjectId.isValid(seatId) ||
-      !mongoose.Types.ObjectId.isValid(customerId)
+      !mongoose.Types.ObjectId.isValid(customerId) ||
+      seatIds.some((id) => !mongoose.Types.ObjectId.isValid(id))
     ) {
       return res.status(400).json({
         message: 'Invalid ID format',
       })
     }
 
-    const seat = await Seat.findOne({
-      _id: seatId,
-      eventId: eventId,
-    })
-
-    if (!seat) {
-      return res.status(404).json({
-        message: 'Seat not found',
-      })
-    }
-
-    if (!seat.isActive) {
-      return res.status(409).json({
-        message: 'This seat is not available',
-      })
-    }
-
-    await SeatReservation.deleteMany({
-      seatId: seatId,
-      expiresAt: { $lte: new Date() },
-    })
-
-    const existingReservation = await SeatReservation.findOne({
-      seatId: seatId,
-      expiresAt: { $gt: new Date() },
-    })
-
-    if (existingReservation) {
-      return res.status(409).json({
-        message: 'This seat is already reserved',
+    // בדיקה שלא נבחר אותו מושב פעמיים
+    if (new Set(seatIds).size !== seatIds.length) {
+      return res.status(400).json({
+        message: 'Duplicate seat IDs are not allowed',
       })
     }
 
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000)
+    const now = new Date()
 
-    const reservation = await SeatReservation.create({
-      eventId,
-      seatId,
-      customerId,
-      expiresAt,
+    session = await mongoose.startSession()
+
+    let reservations
+
+    // התחלת הטרנזקציה
+    await session.withTransaction(async () => {
+      // מציאת המושבים שהלקוח בחר
+      const seats = await Seat.find({
+        _id: { $in: seatIds },
+        eventId,
+        isActive: true,
+      }).session(session)
+
+      // בדיקה שכל המושבים קיימים ושייכים לאירוע
+      if (seats.length !== seatIds.length) {
+        const foundIds = new Set(seats.map((seat) => seat._id.toString()))
+        const unavailableSeatIds = seatIds.filter(
+          (id) => !foundIds.has(id),
+        )
+
+        const error = new Error('Some seats are not available')
+        error.status = 409
+        error.unavailableSeatIds = unavailableSeatIds
+        throw error
+      }
+
+      // מחיקת נעילות שפג תוקפן עבור המושבים שנבחרו
+      await SeatReservation.deleteMany(
+        {
+          eventId,
+          seatId: { $in: seatIds },
+          expiresAt: { $lte: now },
+        },
+        { session },
+      )
+
+      // מציאת נעילות קיימות עבור המושבים שנבחרו
+      const existingReservations = await SeatReservation.find({
+        eventId,
+        seatId: { $in: seatIds },
+        expiresAt: { $gt: now },
+      }).session(session)
+
+      // בדיקה האם יש מושבים שנעולים על ידי לקוח אחר
+      const otherCustomerReservations = existingReservations.filter(
+        (reservation) =>
+          reservation.customerId.toString() !== customerId,
+      )
+
+      if (otherCustomerReservations.length > 0) {
+        const unavailableSeatIds = otherCustomerReservations.map(
+          (reservation) => reservation.seatId.toString(),
+        )
+
+        const error = new Error('Some seats are already reserved')
+        error.status = 409
+        error.unavailableSeatIds = unavailableSeatIds
+        throw error
+      }
+
+      // זיהוי המושבים שכבר נעולים על ידי הלקוח הנוכחי
+      const existingSeatIds = new Set(
+        existingReservations.map((reservation) =>
+          reservation.seatId.toString(),
+        ),
+      )
+
+      // הארכת התוקף של הנעילות הקיימות של הלקוח
+      await SeatReservation.updateMany(
+        {
+          eventId,
+          customerId,
+          seatId: { $in: seatIds },
+          expiresAt: { $gt: now },
+        },
+        {
+          $set: { expiresAt },
+        },
+        { session },
+      )
+
+      // מציאת המושבים החדשים שעדיין אין להם נעילה
+      const newSeatIds = seatIds.filter(
+        (seatId) => !existingSeatIds.has(seatId),
+      )
+
+      // יצירת נעילות רק למושבים החדשים
+      if (newSeatIds.length > 0) {
+        await SeatReservation.insertMany(
+          newSeatIds.map((seatId) => ({
+            eventId,
+            seatId,
+            customerId,
+            expiresAt,
+          })),
+          { session },
+        )
+      }
+
+      // שליפת כל הנעילות של המושבים שנבחרו
+      reservations = await SeatReservation.find({
+        eventId,
+        customerId,
+        seatId: { $in: seatIds },
+        expiresAt: { $gt: now },
+      }).session(session)
     })
 
     return res.status(201).json({
-      message: 'Seat reserved successfully',
-      reservation,
+      message: 'Seats reserved successfully',
+      reservations,
     })
   } catch (error) {
     if (error.code === 11000) {
       return res.status(409).json({
-        message: 'This seat is already reserved',
+        message: 'Some seats are already reserved',
+        unavailableSeatIds: error.keyValue?.seatId
+          ? [error.keyValue.seatId]
+          : [],
+      })
+    }
+
+    if (error.status === 409) {
+      return res.status(409).json({
+        message: error.message,
+        unavailableSeatIds: error.unavailableSeatIds,
       })
     }
 
@@ -80,47 +175,59 @@ export async function createHold(req, res) {
     return res.status(500).json({
       message: 'Server error',
     })
+  } finally {
+    if (session) {
+      await session.endSession()
+    }
   }
 }
 
 export async function deleteHold(req, res) {
   try {
-    const { seatId, eventId, customerId } = req.body
+    const { eventId, customerId, seatIds } = req.body
 
-    if (!seatId || !eventId || !customerId) {
+    if (
+      !eventId ||
+      !customerId ||
+      !Array.isArray(seatIds) ||
+      seatIds.length === 0
+    ) {
       return res.status(400).json({
         message: 'All fields are required',
       })
     }
 
-     if (
+    if (
       !mongoose.Types.ObjectId.isValid(eventId) ||
-      !mongoose.Types.ObjectId.isValid(seatId) ||
-      !mongoose.Types.ObjectId.isValid(customerId)
+      !mongoose.Types.ObjectId.isValid(customerId) ||
+      seatIds.some((id) => !mongoose.Types.ObjectId.isValid(id))
     ) {
       return res.status(400).json({
         message: 'Invalid ID format',
       })
     }
 
-    const reservation = await SeatReservation.findOne({
-      seatId,
+    if (new Set(seatIds).size !== seatIds.length) {
+      return res.status(400).json({
+        message: 'Duplicate seat IDs are not allowed',
+      })
+    }
+
+    const result = await SeatReservation.deleteMany({
+      seatId: { $in: seatIds },
       eventId,
       customerId,
     })
 
-    if (!reservation) {
+    if (result.deletedCount === 0) {
       return res.status(404).json({
-        message: 'The seat does not exist or is not locked by this customer',
+        message: 'No active holds found for these seats',
       })
     }
 
-    await SeatReservation.deleteOne({
-      _id: reservation._id,
-    })
-
     return res.status(200).json({
-      message: 'Seat hold cancelled successfully',
+      message: 'Seat holds cancelled successfully',
+      deletedCount: result.deletedCount,
     })
   } catch (error) {
     console.error(error)

@@ -1,9 +1,13 @@
 import Event from "../models/Event.js";
+import mongoose from "mongoose";
 
 // שליפת כל האירועים ממסד הנתונים
 export const getEvents = async (req, res, next) => {
     try {
-        const events = await Event.find();
+        const events = await Event.find({
+            status: "upcoming",
+            eventDate: { $gte: new Date() },
+        });
 
         return res.status(200).json({
             count: events.length,
@@ -18,6 +22,13 @@ export const getEvents = async (req, res, next) => {
 export const getEventById = async (req, res, next) => {
     try {
         const { id } = req.params;
+
+        // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(404).json({
+                message: "Event not found",
+            });
+        }
 
         const event = await Event.findById(id);
 

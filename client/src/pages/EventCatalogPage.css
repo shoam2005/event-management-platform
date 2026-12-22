@@ -1,0 +1,264 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap');
+
+/* רקע ומעטפת הקטלוג */
+.catalog-page {
+    direction: rtl;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 10px 50px;
+    color: #292238;
+    font-family: 'Heebo', sans-serif;
+}
+
+/* אזור הכותרת והסינון */
+.catalog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 45px;
+    padding: 30px;
+    border-radius: 18px;
+    background: linear-gradient(120deg, #fff7fb, #f5f0ff);
+}
+
+/* כותרת הקטלוג */
+.catalog-title {
+    margin: 0;
+    color: #a04483;
+    font-size: 42px;
+    font-weight: 800;
+}
+
+/* המשפט שמתחת לכותרת */
+.catalog-subtitle {
+    margin: 14px 0 0;
+    color: #a04483;
+    font-size: 21px;
+    font-weight: 500;
+}
+
+/* אזור בחירת התאריך */
+.date-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 190px;
+    color: #55465f;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.date-filter input {
+    padding: 11px 13px;
+    border: 1px solid #e5d9e8;
+    border-radius: 9px;
+    background: white;
+    color: #30233f;
+    font: inherit;
+}
+
+/* כותרת אזור האירועים */
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.section-heading h2 {
+    margin: 0;
+    font-size: 23px;
+    color: #30233f;
+}
+
+.section-heading span {
+    color: #a04483;
+    font-size: 14px;
+}
+
+/* סידור כרטיסי האירועים */
+.events-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+/* כרטיס אירוע */
+.event-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+    min-width: 0;
+    border: 1px solid #eee6ef;
+    border-radius: 16px;
+    background: white;
+    box-shadow: 0 5px 20px rgba(65, 40, 75, 0.07);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.event-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 26px rgba(65, 40, 75, 0.12);
+}
+
+/* תמונת האירוע */
+.event-card-image {
+    min-height: 200px;
+    background: #f3eaf4;
+}
+
+.event-card-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.event-image-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 260px;
+    color: #987b9d;
+    background: linear-gradient(135deg, #f8eaf3, #eee8fa);
+    font-size: 17px;
+}
+
+/* תוכן הכרטיס */
+.event-card-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 22px;
+}
+
+.event-card-content h3 {
+    margin: 0 0 10px;
+    color: #352642;
+    font-size: 21px;
+}
+
+.event-description {
+    margin: 0 0 18px;
+    color: #827889;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* תאריך ושעות */
+.event-card-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+}
+
+.event-card-info p {
+    flex: 1;
+    min-width: 100px;
+    margin: 0;
+    padding: 10px;
+    border-radius: 9px;
+    background: #faf6fb;
+    color: #51445b;
+    font-size: 13px;
+}
+
+.event-card-info span {
+    display: block;
+    margin-bottom: 5px;
+    color: #a04483;
+    font-size: 12px;
+}
+
+/* מחירים */
+.event-prices {
+    width: 100%;
+    margin-top: 18px;
+}
+
+.event-prices h4 {
+    margin: 0 0 10px;
+    color: #55465f;
+    font-size: 14px;
+}
+
+.price-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.price-tag {
+    padding: 7px 11px;
+    border: 1px solid #f0dce9;
+    border-radius: 20px;
+    background: #fff6fb;
+    color: #9b3978;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* קישור לפרטי האירוע */
+.event-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: auto;
+    padding: 11px 15px;
+    border-radius: 9px;
+    background: #922d78;
+    color: white;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+.event-link:hover {
+    background: #71215e;
+}
+
+/* הודעות טעינה, שגיאה ומצב ריק */
+.catalog-message {
+    padding: 25px;
+    border-radius: 12px;
+    background: #faf6fb;
+    color: #66566e;
+    text-align: center;
+}
+
+/* התאמה למסכים קטנים */
+@media (max-width: 850px) {
+    .events-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .catalog-header {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 22px;
+    }
+
+    .catalog-title {
+        font-size: 27px;
+    }
+
+    .event-card {
+        grid-template-columns: 1fr;
+    }
+
+    .event-card-image,
+    .event-card-image img,
+    .event-image-placeholder {
+        min-height: 210px;
+        max-height: 240px;
+    }
+}

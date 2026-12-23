@@ -1,5 +1,5 @@
 import mongoose from "mongoose"
-import SeatReservation from "../models/seatReservation.js"
+import SeatReservation from "../models/SeatReservation.js"
 import Seat from "../models/Seat.js"
 
 

@@ -6,7 +6,7 @@ import authRoutes from './routes/authRoutes.js'
 import eventRoutes from "./routes/eventRoutes.js"
 import holdRoutes from './routes/holdRoutes.js'
 import seatRoutes from './routes/seatRoutes.js'
-// import orderRoutes from './routes/orderRoutes.js'
+import orderRoutes from './routes/orderRoutes.js'
 import cors from 'cors'
 
 dotenv.config()
@@ -47,8 +47,8 @@ app.use('/api/holds', holdRoutes)
 // Seat routes
 app.use('/api/seats', seatRoutes)
 
-// // Order routes
-// app.use('/api/orders', orderRoutes)
+// Order & Payment routes
+app.use('/api/orders', orderRoutes)
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({

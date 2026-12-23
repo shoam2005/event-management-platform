@@ -1,10 +1,18 @@
 import { Routes, Route, Link, Navigate } from 'react-router-dom'
+import { useAuth } from './context/AuthContext.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import RegisterPage from './pages/RegisterPage.jsx'
 import EventSeatingPage from './pages/EventSeatingPage.jsx'
 import EventCatalogPage from './pages/EventCatalogPage.jsx'
 import EventDetailsPage from './pages/EventDetailsPage.jsx'
 import HallManagementPage from './pages/admin/HallManagementPage.jsx'
+import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
+import "./App.css"
 
 export default function App() {
+
+  const { user, isAuthenticated, logout } = useAuth()
+
   return (
     <div dir="rtl">
       <nav
@@ -15,8 +23,27 @@ export default function App() {
           borderBottom: '1px solid #e5e7eb',
         }}
       >
+        {!isAuthenticated ? (
+          <>
+            <Link to="/login">התחברות</Link>
+            <Link to="/register">הרשמה</Link>
+          </>
+        ) : (
+          <>
+            <span>
+              שלום, {user?.firstName}
+            </span>
+
+            {user?.role === 'admin' && (
+              <Link to="/admin/halls">ניהול אולמות</Link>
+            )}
+
+            <button className="logout-button" onClick={logout}>
+              התנתקות
+            </button>
+          </>
+        )}
         <Link to="/seating">מפת ישיבה</Link>
-        <Link to="/admin/halls">ניהול אולמות</Link>
         <Link to="/events">קטלוג אירועים</Link>
       </nav>
 
@@ -25,7 +52,11 @@ export default function App() {
           <Route path="/" element={<Navigate to="/seating" replace />} />
           <Route path="/events/:eventId/seating" element={<EventSeatingPage />} />
           <Route path="/seating" element={<EventSeatingPage />} />
-          <Route path="/admin/halls" element={<HallManagementPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+            <Route path="/admin/halls" element={<HallManagementPage />} />
+          </Route>
           <Route path="/events" element={<EventCatalogPage />} />
           <Route path="/events/:id" element={<EventDetailsPage />} />
           <Route path="*" element={<h2>404 - העמוד לא נמצא</h2>} />

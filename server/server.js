@@ -28,7 +28,9 @@ const errorHandler = (err, req, res, _next) => {
     })
 }
 
-app.use(cors())
+app.use(cors({
+    origin: ['http://localhost:5173', 'http://localhost:5174'],
+}))
 app.use(express.json())
 app.use(logger)
 

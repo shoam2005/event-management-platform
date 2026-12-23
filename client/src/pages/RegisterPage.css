@@ -1,0 +1,133 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap');
+
+/* מעטפת עמוד ההרשמה */
+.register-page {
+    direction: rtl;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 70vh;
+    padding: 30px 15px 50px;
+    color: #292238;
+    font-family: 'Heebo', sans-serif;
+}
+
+/* כרטיס ההרשמה */
+.register-card {
+    width: 100%;
+    max-width: 480px;
+    padding: 38px;
+    border: 1px solid #eee6ef;
+    border-radius: 18px;
+    background: white;
+    box-shadow: 0 5px 20px rgba(65, 40, 75, 0.08);
+}
+
+/* כותרת ומשפט פתיחה */
+.register-card h1 {
+    margin: 0 0 10px;
+    color: #a04483;
+    font-size: 34px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.register-card>p {
+    margin: 0 0 25px;
+    color: #827889;
+    font-size: 16px;
+    text-align: center;
+}
+
+/* טופס ההרשמה */
+.register-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.register-card label {
+    color: #55465f;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.register-card input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #e5d9e8;
+    border-radius: 9px;
+    background: white;
+    color: #30233f;
+    font-family: inherit;
+    font-size: 15px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.register-card input:focus {
+    outline: none;
+    border-color: #a04483;
+    box-shadow: 0 0 0 3px rgba(160, 68, 131, 0.12);
+}
+
+/* כפתור הרשמה */
+.register-card button {
+    margin-top: 12px;
+    padding: 13px;
+    border: none;
+    border-radius: 9px;
+    background: #922d78;
+    color: white;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.register-card button:hover {
+    background: #71215e;
+}
+
+.register-card button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* הודעת שגיאה */
+.register-error {
+    margin: 5px 0;
+    color: #dc2626;
+    font-size: 14px;
+}
+
+/* קישור להתחברות */
+.register-login-link {
+    margin: 22px 0 0 !important;
+    color: #827889;
+    font-size: 14px;
+    text-align: center;
+}
+
+.register-login-link a {
+    color: #a04483;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.register-login-link a:hover {
+    color: #71215e;
+    text-decoration: underline;
+}
+
+/* התאמה למסכים קטנים */
+@media (max-width: 600px) {
+    .register-card {
+        padding: 26px 20px;
+    }
+
+    .register-card h1 {
+        font-size: 28px;
+    }
+}

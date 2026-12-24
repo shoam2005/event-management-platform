@@ -6,7 +6,7 @@
     max-width: 1200px;
     margin: 0 auto;
     padding: 20px 10px 50px;
-    color: #292238;
+    color: var(--color-text);
     font-family: 'Heebo', sans-serif;
 }
 
@@ -19,13 +19,17 @@
     margin-bottom: 45px;
     padding: 30px;
     border-radius: 18px;
-    background: linear-gradient(120deg, #fff7fb, #f5f0ff);
+    background: linear-gradient(
+        120deg,
+        var(--color-background-pink),
+        var(--color-background-purple)
+    );
 }
 
 /* כותרת הקטלוג */
 .catalog-title {
     margin: 0;
-    color: #a04483;
+    color: var(--color-primary);
     font-size: 42px;
     font-weight: 800;
 }
@@ -33,7 +37,7 @@
 /* המשפט שמתחת לכותרת */
 .catalog-subtitle {
     margin: 14px 0 0;
-    color: #a04483;
+    color: var(--color-primary);
     font-size: 21px;
     font-weight: 500;
 }
@@ -44,17 +48,17 @@
     flex-direction: column;
     gap: 9px;
     min-width: 190px;
-    color: #55465f;
+    color: var(--color-text-secondary);
     font-size: 14px;
     font-weight: 600;
 }
 
 .date-filter input {
     padding: 11px 13px;
-    border: 1px solid #e5d9e8;
+    border: 1px solid var(--color-border-input);
     border-radius: 9px;
-    background: white;
-    color: #30233f;
+    background: var(--color-background);
+    color: var(--color-text-dark);
     font: inherit;
 }
 
@@ -69,11 +73,11 @@
 .section-heading h2 {
     margin: 0;
     font-size: 23px;
-    color: #30233f;
+    color: var(--color-text-dark);
 }
 
 .section-heading span {
-    color: #a04483;
+    color: var(--color-primary);
     font-size: 14px;
 }
 
@@ -90,22 +94,22 @@
     grid-template-columns: 1fr 1fr;
     overflow: hidden;
     min-width: 0;
-    border: 1px solid #eee6ef;
+    border: 1px solid var(--color-border);
     border-radius: 16px;
-    background: white;
-    box-shadow: 0 5px 20px rgba(65, 40, 75, 0.07);
+    background: var(--color-background);
+    box-shadow: var(--shadow-card);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .event-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 10px 26px rgba(65, 40, 75, 0.12);
+    box-shadow: var(--shadow-card-hover);
 }
 
 /* תמונת האירוע */
 .event-card-image {
     min-height: 200px;
-    background: #f3eaf4;
+    background: var(--color-background-pink);
 }
 
 .event-card-image img {
@@ -121,8 +125,12 @@
     justify-content: center;
     height: 100%;
     min-height: 260px;
-    color: #987b9d;
-    background: linear-gradient(135deg, #f8eaf3, #eee8fa);
+    color: var(--color-text-placeholder);
+    background: linear-gradient(
+        135deg,
+        var(--color-background-pink),
+        var(--color-background-purple)
+    );
     font-size: 17px;
 }
 
@@ -136,13 +144,13 @@
 
 .event-card-content h3 {
     margin: 0 0 10px;
-    color: #352642;
+    color: var(--color-text-dark);
     font-size: 21px;
 }
 
 .event-description {
     margin: 0 0 18px;
-    color: #827889;
+    color: var(--color-text-muted);
     font-size: 14px;
     line-height: 1.7;
 }
@@ -161,15 +169,15 @@
     margin: 0;
     padding: 10px;
     border-radius: 9px;
-    background: #faf6fb;
-    color: #51445b;
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
     font-size: 13px;
 }
 
 .event-card-info span {
     display: block;
     margin-bottom: 5px;
-    color: #a04483;
+    color: var(--color-primary);
     font-size: 12px;
 }
 
@@ -181,7 +189,7 @@
 
 .event-prices h4 {
     margin: 0 0 10px;
-    color: #55465f;
+    color: var(--color-text-secondary);
     font-size: 14px;
 }
 
@@ -193,10 +201,10 @@
 
 .price-tag {
     padding: 7px 11px;
-    border: 1px solid #f0dce9;
+    border: 1px solid var(--color-border-price);
     border-radius: 20px;
-    background: #fff6fb;
-    color: #9b3978;
+    background: var(--color-background-pink);
+    color: var(--color-text-price);
     font-size: 12px;
     font-weight: 600;
 }
@@ -212,8 +220,8 @@
     margin-top: auto;
     padding: 11px 15px;
     border-radius: 9px;
-    background: #922d78;
-    color: white;
+    background: var(--color-primary-button);
+    color: var(--color-text-white);
     text-decoration: none;
     font-size: 14px;
     font-weight: 600;
@@ -221,15 +229,15 @@
 }
 
 .event-link:hover {
-    background: #71215e;
+    background: var(--color-primary-dark);
 }
 
 /* הודעות טעינה, שגיאה ומצב ריק */
 .catalog-message {
     padding: 25px;
     border-radius: 12px;
-    background: #faf6fb;
-    color: #66566e;
+    background: var(--color-surface-hover);
+    color: var(--color-text-message);
     text-align: center;
 }
 

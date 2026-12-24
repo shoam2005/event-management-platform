@@ -1,186 +1,209 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import SeatingMap, { buildSeatKey } from '../components/seatingMap/SeatingMap.jsx';
-import CartSummary from '../components/seating/CartSummary.jsx';
-import { MOCK_AREAS } from '../components/seatingMap/mockSeatingData.js';
-import { useAuth } from '../context/AuthContext.jsx';
-import { useSeatHold } from '../hooks/useSeatHold.js';
+import SeatingMap, {
+  buildSeatKey,
+} from '../components/seatingMap/SeatingMap.jsx';
+
+import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx';
 import { fetchEventAvailability } from '../services/api.js';
 
 export default function EventSeatingPage() {
   const { eventId: routeEventId } = useParams();
-  const eventId = routeEventId || import.meta.env.VITE_DEV_EVENT_ID || '';
+
+  const eventId =
+    routeEventId || import.meta.env.VITE_DEV_EVENT_ID || '';
+
   const navigate = useNavigate();
 
-  const { token, user, isAuthLoading } = useAuth();
-  const currentUserId = String(user?._id || user?.id || user?.userId || '');
-
+  const [areas, setAreas] = useState([]);
   const [availabilitySeats, setAvailabilitySeats] = useState([]);
   const [pricingTiers, setPricingTiers] = useState([]);
-  const [isLoading, setIsLoading] = useState(() => Boolean(eventId));
+
+  // המושבים שהמשתמש בחר — בצד הלקוח בלבד
+  const [selectedSeats, setSelectedSeats] = useState([]);
+
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // טעינת מבנה האולם וזמינות המושבים
   const loadAvailability = useCallback(async () => {
     if (!eventId) {
+      setError('חסר מזהה אירוע');
       setIsLoading(false);
-      return [];
+      return;
     }
 
     setError(null);
+
     try {
       const data = await fetchEventAvailability(eventId);
-      const seats = Array.isArray(data.seats) ? data.seats : [];
-      setAvailabilitySeats(seats);
-      setPricingTiers(Array.isArray(data.pricingTiers) ? data.pricingTiers : []);
-      return seats;
+
+      setAreas(data.areas || []);
+      setAvailabilitySeats(data.seats || []);
+      setPricingTiers(data.pricingTiers || []);
+
     } catch (err) {
-      setError(err.message || 'שגיאה בטעינת זמינות המושבים');
-      return [];
+      setError(err.message || 'שגיאה בטעינת מפת הישיבה');
+
     } finally {
       setIsLoading(false);
     }
   }, [eventId]);
 
-  const {
-    activeHolds,
-    pendingKeys,
-    remainingSeconds,
-    notice,
-    dismissNotice,
-    syncHoldsFromAvailability,
-    toggleSeatHold,
-    releaseHold,
-  } = useSeatHold({
-    eventId,
-    token,
-    currentUserId,
-    onRefreshAvailability: loadAvailability,
-  });
-
-  // טעינה ראשונית של זמינות המושבים לאירוע
+  // טעינה ראשונית ואיפוס הבחירה במעבר לאירוע אחר
   useEffect(() => {
-    let active = true;
-
-    if (!eventId) {
-      setIsLoading(false);
-      return undefined;
-    }
-
+    setSelectedSeats([]);
     setIsLoading(true);
-    (async () => {
-      const seats = await loadAvailability();
-      if (active && currentUserId) {
-        syncHoldsFromAvailability(seats);
-      }
-    })();
+    loadAvailability();
+  }, [loadAvailability]);
 
-    return () => {
-      active = false;
-    };
-  }, [eventId, loadAvailability]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // סנכרון נעילות של המשתמש הנוכחי אם AuthContext סיים לטעון את user אחרי ה-availability
-  useEffect(() => {
-    if (isAuthLoading || !currentUserId || !availabilitySeats.length) return;
-    syncHoldsFromAvailability(availabilitySeats);
-  }, [availabilitySeats, currentUserId, isAuthLoading, syncHoldsFromAvailability]);
-
+  // מיפוי נתוני המושבים לפי מפתח ייחודי
   const seatMetaByKey = useMemo(() => {
     const map = {};
-    for (const s of availabilitySeats) {
-      const key = buildSeatKey(s.zoneName, s.rowNumber, s.seatNumber);
-      map[key] = s;
+
+    for (const seat of availabilitySeats) {
+      const key = buildSeatKey(
+        seat.zoneName,
+        seat.rowNumber,
+        seat.seatNumber
+      );
+
+      map[key] = seat;
     }
+
     return map;
   }, [availabilitySeats]);
 
+  // מושבים תפוסים
   const occupiedSeats = useMemo(
-    () => availabilitySeats.filter((s) => s.status === 'occupied'),
+    () =>
+      availabilitySeats.filter(
+        (seat) => seat.status === 'occupied'
+      ),
     [availabilitySeats]
   );
 
-  const heldByOthersSeats = useMemo(
+  // מושבים שנעולים זמנית בשרת
+  const heldSeats = useMemo(
     () =>
       availabilitySeats.filter(
-        (s) =>
-          s.status === 'held' &&
-          (!currentUserId || String(s.heldByCustomerId) !== currentUserId)
+        (seat) => seat.status === 'held'
       ),
-    [availabilitySeats, currentUserId]
+    [availabilitySeats]
   );
 
+  // מחירים קיימים, אם הוגדרו באירוע
   const priceByZone = useMemo(() => {
     const map = new Map();
+
     for (const tier of pricingTiers) {
-      if (tier?.zoneName) {
-        map.set(String(tier.zoneName).trim(), Number(tier.price) || 0);
+      const zoneName = tier.zoneName || tier.area;
+      const price = Number(tier.price);
+
+      if (
+        typeof zoneName === 'string' &&
+        zoneName.trim() &&
+        tier.price != null &&
+        tier.price !== '' &&
+        Number.isFinite(price) &&
+        price >= 0
+      ) {
+        map.set(zoneName.trim(), price);
       }
     }
+
     return map;
   }, [pricingTiers]);
 
+  // בחירה או ביטול בחירה של מושב
   const handleToggleSeat = useCallback(
     (seat) => {
-      const zonePrice = priceByZone.get(String(seat.zoneName).trim()) ?? 0;
-      toggleSeatHold(seat, zonePrice);
+      if (!seat.seatId) return;
+
+      const key = buildSeatKey(
+        seat.zoneName,
+        seat.rowNumber,
+        seat.seatNumber
+      );
+
+      const meta = seatMetaByKey[key];
+
+      setSelectedSeats((prev) => {
+        const alreadySelected = prev.some(
+          (s) => s.seatId === seat.seatId
+        );
+
+        // אם המושב כבר נבחר — הסרה מהרשימה
+        if (alreadySelected) {
+          return prev.filter(
+            (s) => s.seatId !== seat.seatId
+          );
+        }
+
+        // מניעת בחירה במושב שאינו פנוי
+        if (!meta || meta.status !== 'available') {
+          return prev;
+        }
+
+        // הוספת המושב לרשימה המקומית
+        return [
+          ...prev,
+          {
+            key,
+            seatId: seat.seatId,
+            zoneName: seat.zoneName,
+            rowNumber: seat.rowNumber,
+            seatNumber: seat.seatNumber,
+            isAccessible: seat.isAccessible,
+            price:
+              priceByZone.get(seat.zoneName.trim()) ?? null,
+          },
+        ];
+      });
     },
-    [priceByZone, toggleSeatHold]
+    [priceByZone, seatMetaByKey]
   );
 
+  // הסרת מושב מתוך סל הבחירה
+  const handleRemoveSeat = (seatId) => {
+    setSelectedSeats((prev) =>
+      prev.filter((seat) => seat.seatId !== seatId)
+    );
+  };
+
+  // העברת המושבים הנבחרים לסיכום ההזמנה
   const handleProceedToCheckout = () => {
+    if (!selectedSeats.length) return;
+
     navigate(`/events/${eventId}/checkout`, {
-      state: { eventId, holds: activeHolds, remainingSeconds },
+      state: {
+        eventId,
+        selectedSeats,
+      },
     });
   };
 
   return (
-    <section style={{ paddingBottom: 140 }}>
-      <h1>מפת ישיבה לאירוע</h1>
-
-      {!eventId && (
-        <p role="alert">
-          חסר מזהה אירוע בנתיב. היכנסי דרך <code>/events/:eventId/seating</code>.
-        </p>
-      )}
-
-      {notice && (
-        <div
-          role="alert"
-          style={{
-            marginBottom: 12,
-            padding: '10px 14px',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: 8,
-            display: 'flex',
-            justifyContent: 'space-between',
-          }}
-        >
-          <span>{notice}</span>
-          <button type="button" onClick={dismissNotice}>
-            סגור
-          </button>
-        </div>
-      )}
+    <section style={{ paddingBottom: 180 }}>
 
       <SeatingMap
-        areas={MOCK_AREAS}
+        areas={areas}
+        priceByZone={priceByZone}
         occupiedSeats={occupiedSeats}
-        heldSeats={heldByOthersSeats}
-        selectedSeats={activeHolds}
+        heldSeats={heldSeats}
+        selectedSeats={selectedSeats}
         seatMetaByKey={seatMetaByKey}
-        pendingKeys={pendingKeys}
         onToggleSeat={handleToggleSeat}
         isLoading={isLoading}
         error={error}
       />
 
-      <CartSummary
-        holds={activeHolds}
-        remainingSeconds={remainingSeconds}
-        onRemoveHold={releaseHold}
+      <SelectedSeatsSummary
+        selectedSeats={selectedSeats}
+        onRemoveSeat={handleRemoveSeat}
         onProceedToCheckout={handleProceedToCheckout}
       />
+
     </section>
   );
 }

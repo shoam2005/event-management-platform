@@ -1,0 +1,132 @@
+.summary {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  width: 350px;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.12);
+  color: #1e293b;
+  z-index: 40;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.count {
+  padding: 6px 10px;
+  background: #f1f5f9;
+  color: #475569;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.seatList {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.seatItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.seatDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.seatDetails strong {
+  font-size: 13px;
+}
+
+.seatDetails span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.removeButton {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 22px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.removeButton:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.checkoutButton {
+  width: 100%;
+  padding: 13px;
+  background: #263449;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.checkoutButton:hover {
+  background: #0f172a;
+}
+
+.note {
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+  color: #94a3b8;
+  margin: 12px 0 0;
+}
+
+@media (max-width: 600px) {
+  .summary {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-width: none;
+    padding: 16px;
+  }
+
+  .seatList {
+    max-height: 150px;
+  }
+}

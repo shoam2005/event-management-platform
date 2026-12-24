@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import Seat from '../models/Seat.js'
-import SeatReservation from '../models/seatReservation.js'
+import SeatReservation from '../models/SeatReservation.js'
 
 export async function getEventAvailability(req, res) {
   try {

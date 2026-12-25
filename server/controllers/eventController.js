@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
-import Event from "../models/Event.js"
+import Event from "../models/Event.js";
 import Seat from "../models/Seat.js";
 import SeatReservation from "../models/seatReservation.js";
 import Hall from "../models/Hall.js";
+import Area from "../models/Area.js";
 
-
-
+// יצירת מושבים עבור כנס חדש לפי מבנה האולם
 function buildEventSeats(hall, eventId) {
   const seats = [];
 
@@ -27,50 +27,73 @@ function buildEventSeats(hall, eventId) {
   return seats;
 }
 
-
-// שליפת כל האירועים ממסד הנתונים
+// שליפת אירועים שפורסמו כולל פרטי האזורים והתמחור
 export const getEvents = async (req, res, next) => {
-    try {
-        const events = await Event.find({
-            status: "upcoming",
-            eventDate: { $gte: new Date() },
-        });
+  try {
+    const events = await Event.find({
+      status: "upcoming",
+      eventDate: { $gte: new Date() },
+      $or: [
+        { publicationStatus: "published" },
+        { publicationStatus: { $exists: false } },
+      ],
+    }).populate("pricingTiers.areaId", "name capacity");
 
-        return res.status(200).json({
-            count: events.length,
-            events,
-        });
-    } catch (error) {
-        return next(error);
-    }
-
+    return res.status(200).json({
+      count: events.length,
+      events,
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
 
-// שליפת אירוע מסוים לפי המזהה שלו
+// שליפת כל האירועים של המארגן המחובר
+export const getMyEvents = async (req, res, next) => {
+  try {
+    const events = await Event.find({
+      organizerId: req.user.userId,
+    })
+      .sort({ createdAt: -1 })
+      .populate("pricingTiers.areaId", "name capacity");
+
+    return res.status(200).json({
+      count: events.length,
+      events,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// שליפת אירוע לפי מזהה כולל פרטי האזורים והתמחור
 export const getEventById = async (req, res, next) => {
-    try {
-        const { id } = req.params;
+  try {
+    const { id } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(id)) {
-            return res.status(404).json({
-                message: "Event not found",
-            });
-        }
-
-        const event = await Event.findById(id);
-
-        if (!event) {
-            return res.status(404).json({
-                message: "Event not found",
-            });
-        }
-
-        return res.status(200).json({
-            event,
-        });
-    } catch (error) {
-        return next(error);
+    // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
     }
+
+    // חיפוש האירוע והוספת פרטי האזורים של התמחור
+    const event = await Event.findById(id).populate(
+      "pricingTiers.areaId",
+      "name capacity"
+    );
+
+    if (!event) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
+    }
+
+    return res.status(200).json({ event });
+  } catch (error) {
+    next(error);
+  }
 };
 
 // שליפת זמינות מושבים בזמן אמת לאירוע (כולל seatId ונעילות פעילות)
@@ -85,9 +108,10 @@ export const getEventAvailability = async (req, res, next) => {
       });
     }
 
-    // שליפת האירוע
+    // שליפת האירוע, כולל מזהה האולם ופרטי אזורי התמחור
     const event = await Event.findById(id)
-      .select("hallId pricingTiers");
+      .select("hallId pricingTiers")
+      .populate("pricingTiers.areaId", "name capacity");
 
     if (!event) {
       return res.status(404).json({
@@ -177,9 +201,10 @@ export const getEventAvailability = async (req, res, next) => {
   }
 };
 
-// יצירת אירוע חדש במסד הנתונים
+// יצירת אירוע חדש כטיוטה לאחר בדיקת תקינות האזורים והמחירים
 export const createEvent = async (req, res, next) => {
   try {
+    // חיפוש האולם שבו יתקיים האירוע
     const hall = await Hall.findOne({
       name: "Main Hall",
     });
@@ -190,10 +215,63 @@ export const createEvent = async (req, res, next) => {
       });
     }
 
+    const pricingTiers = req.body.pricingTiers;
+
+    // בדיקה שנשלחו אזורי תמחור
+    if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
+      return res.status(400).json({
+        message: "Event must have at least one pricing tier",
+      });
+    }
+
+    // בדיקה שכל אזור מכיל מזהה תקין ומחיר חיובי
+    for (const tier of pricingTiers) {
+      if (
+        !tier.areaId ||
+        !mongoose.Types.ObjectId.isValid(tier.areaId) ||
+        !Number.isFinite(tier.price) ||
+        tier.price <= 0
+      ) {
+        return res.status(400).json({
+          message:
+            "Each pricing tier must have a valid areaId and a positive price",
+        });
+      }
+    }
+
+    // בדיקה שאין אזור שמופיע יותר מפעם אחת
+    const areaIds = pricingTiers.map((tier) => String(tier.areaId));
+
+    if (new Set(areaIds).size !== areaIds.length) {
+      return res.status(400).json({
+        message: "An area can only appear once in pricing tiers",
+      });
+    }
+
+    // בדיקה שכל האזורים קיימים במסד הנתונים
+    const existingAreas = await Area.find({
+      _id: { $in: areaIds },
+    }).select("_id");
+
+    if (existingAreas.length !== areaIds.length) {
+      return res.status(400).json({
+        message: "One or more areas do not exist",
+      });
+    }
+
     const eventData = {
-      ...req.body,
+      title: req.body.title,
+      description: req.body.description,
+      image: req.body.image,
+      eventDate: req.body.eventDate,
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      status: req.body.status || "upcoming",
+      pricingTiers,
+      agenda: req.body.agenda || [],
       organizerId: req.user.userId,
       hallId: hall._id,
+      publicationStatus: "draft",
     };
 
     const newEvent = new Event(eventData);
@@ -223,7 +301,49 @@ export const createEvent = async (req, res, next) => {
     return next(error);
   }
 };
-// עדכון אירוע קיים לאחר בדיקת הרשאות
+// פרסום אירוע קיים לאחר בדיקת הרשאות
+export const publishEvent = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    // בדיקת תקינות מזהה האירוע
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
+    const event = await Event.findById(id);
+
+    if (!event) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
+    }
+
+    // רק מנהל או המארגן שיצר את האירוע רשאים לפרסם
+    const isAdmin = req.user.role === "admin";
+    const isOwner = event.organizerId.toString() === req.user.userId;
+
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({
+        message: "You can only publish your own events",
+      });
+    }
+
+    event.publicationStatus = "published";
+    await event.save();
+
+    return res.status(200).json({
+      message: "Event published successfully",
+      event,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// עדכון אירוע לאחר בדיקת הרשאות ותקינות נתוני התמחור
 export const updateEvent = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -243,6 +363,49 @@ export const updateEvent = async (req, res, next) => {
       return res.status(403).json({
         message: "You can only update your own events",
       });
+    }
+
+    // בדיקת תקינות התמחור רק אם נשלח עדכון למחירים
+    if (req.body.pricingTiers !== undefined) {
+      const pricingTiers = req.body.pricingTiers;
+
+      if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
+        return res.status(400).json({
+          message: "Event must have at least one pricing tier",
+        });
+      }
+
+      for (const tier of pricingTiers) {
+        if (
+          !tier.areaId ||
+          !mongoose.Types.ObjectId.isValid(tier.areaId) ||
+          !Number.isFinite(tier.price) ||
+          tier.price <= 0
+        ) {
+          return res.status(400).json({
+            message:
+              "Each pricing tier must have a valid areaId and a positive price",
+          });
+        }
+      }
+
+      const areaIds = pricingTiers.map((tier) => String(tier.areaId));
+
+      if (new Set(areaIds).size !== areaIds.length) {
+        return res.status(400).json({
+          message: "An area can only appear once in pricing tiers",
+        });
+      }
+
+      const existingAreas = await Area.find({
+        _id: { $in: areaIds },
+      }).select("_id");
+
+      if (existingAreas.length !== areaIds.length) {
+        return res.status(400).json({
+          message: "One or more areas do not exist",
+        });
+      }
     }
 
     const allowedFields = [

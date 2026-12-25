@@ -1,14 +1,42 @@
+
 import mongoose from "mongoose";
 
+// הגדרת מחיר לאזור מסוים באירוע
 const pricingTierSchema = new mongoose.Schema({
-    area: {
-        type: String,
+    areaId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Area",
         required: true,
     },
     price: {
         type: Number,
         required: true,
-        min: 0,
+        validate: {
+            validator: (value) => value > 0,
+            message: "Price must be greater than zero",
+        },
+    },
+});
+
+// בדיקת מניעת אזור כפול באותו אירוע
+const validateUniqueAreas = (tiers) => {
+    const areaIds = tiers.map((tier) => String(tier.areaId));
+    return new Set(areaIds).size === areaIds.length;
+};
+
+const agendaItemSchema = new mongoose.Schema({
+    time: {
+        type: String,
+        required: true,
+    },
+    title: {
+        type: String,
+        required: true,
+        trim: true,
+    },
+    description: {
+        type: String,
+        default: "",
     },
 });
 
@@ -53,13 +81,28 @@ const eventSchema = new mongoose.Schema(
             enum: ["upcoming", "ongoing", "completed", "cancelled"],
             required: true,
         },
+        publicationStatus: {
+            type: String,
+            enum: ["draft", "published"],
+            default: "draft",
+        },
         pricingTiers: {
             type: [pricingTierSchema],
             required: true,
-            validate: {
-                validator: (arr) => Array.isArray(arr) && arr.length > 0,
-                message: "Event must have at least one pricing tier",
-            },
+            validate: [
+                {
+                    validator: (arr) => Array.isArray(arr) && arr.length > 0,
+                    message: "Event must have at least one pricing tier",
+                },
+                {
+                    validator: validateUniqueAreas,
+                    message: "An area can only appear once in pricing tiers",
+                },
+            ],
+        },
+        agenda: {
+            type: [agendaItemSchema],
+            default: [],
         },
     },
     {

@@ -94,7 +94,7 @@ export default function EventDetailsPage() {
                     <div className="pricing-list">
                         {event.pricingTiers.map((tier) => (
                             <div className="pricing-item" key={tier._id}>
-                                <h3>{tier.area}</h3>
+                                <h3>{tier.areaId?.name}</h3>
                                 <p>{tier.price} ₪</p>
                             </div>
                         ))}

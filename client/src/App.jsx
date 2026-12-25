@@ -6,6 +6,8 @@ import EventSeatingPage from './pages/EventSeatingPage.jsx'
 import EventCatalogPage from './pages/EventCatalogPage.jsx'
 import EventDetailsPage from './pages/EventDetailsPage.jsx'
 import HallManagementPage from './pages/admin/HallManagementPage.jsx'
+import OrganizerDashboardPage from './pages/OrganizerDashboardPage.jsx';
+import CreateEventPage from './pages/CreateEventPage.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import "./App.css"
 
@@ -38,6 +40,10 @@ export default function App() {
               <Link to="/admin/halls">ניהול אולמות</Link>
             )}
 
+            {user?.role === 'organizer' && (
+              <Link to="/organizer">לוח הבקרה שלי</Link>
+            )}
+
             <button className="logout-button" onClick={logout}>
               התנתקות
             </button>
@@ -56,6 +62,17 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
             <Route path="/admin/halls" element={<HallManagementPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={['admin', 'organizer']} />}>
+            <Route
+              path="/organizer"
+              element={<OrganizerDashboardPage />}
+            />
+
+            <Route
+              path="/organizer/create-event"
+              element={<CreateEventPage />}
+            />
           </Route>
           <Route path="/events" element={<EventCatalogPage />} />
           <Route path="/events/:id" element={<EventDetailsPage />} />

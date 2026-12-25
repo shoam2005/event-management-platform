@@ -126,7 +126,7 @@ export default function EventCatalogPage() {
                                                     className="price-tag"
                                                     key={tier._id}
                                                 >
-                                                    {tier.area} · {tier.price} ₪
+                                                    {tier.areaId?.name} · {tier.price} ₪
                                                 </span>
                                             ))}
                                         </div>

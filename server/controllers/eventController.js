@@ -1,56 +1,44 @@
+
 import mongoose from "mongoose";
-import Event from "../models/Event.js"
+import Event from "../models/Event.js";
 import Seat from "../models/Seat.js";
 import SeatReservation from "../models/seatReservation.js";
 
-
-
-
-
-
 // שליפת כל האירועים ממסד הנתונים
 export const getEvents = async (req, res, next) => {
-    try {
-        const events = await Event.find({
-            status: "upcoming",
-            eventDate: { $gte: new Date() },
-        });
+  try {
+    const events = await Event.find({
+      status: "upcoming",
+      eventDate: { $gte: new Date() },
+    });
 
-        return res.status(200).json({
-            count: events.length,
-            events,
-        });
-    } catch (error) {
-        return next(error);
-    }
-
+    return res.status(200).json({
+      count: events.length,
+      events,
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
 
 // שליפת אירוע מסוים לפי המזהה שלו
 export const getEventById = async (req, res, next) => {
-    try {
-        const { id } = req.params;
+  try {
+    const { id } = req.params;
 
-        // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
-        if (!mongoose.Types.ObjectId.isValid(id)) {
-            return res.status(404).json({
-                message: "Event not found",
-            });
-        }
+    // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
+    }
 
-        const event = await Event.findById(id);
+    const event = await Event.findById(id);
 
-        if (!event) {
-            return res.status(404).json({
-                message: "Event not found",
-            });
-        }
-
-        return res.status(200).json({
-            event,
-        });
-    } catch (error) {
-        return next(error);
+    if (!event) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
     }
 
     return res.status(200).json({
@@ -73,6 +61,7 @@ export const getEventAvailability = async (req, res, next) => {
     }
 
     const event = await Event.findById(id).select("pricingTiers");
+
     if (!event) {
       return res.status(404).json({
         message: "Event not found",
@@ -80,6 +69,7 @@ export const getEventAvailability = async (req, res, next) => {
     }
 
     const now = new Date();
+
     const [seats, activeHolds] = await Promise.all([
       Seat.find({ eventId: id })
         .populate("areaId", "name zoneName code")
@@ -97,11 +87,20 @@ export const getEventAvailability = async (req, res, next) => {
     const availability = seats.map((seat) => {
       const areaObj =
         seat.areaId && typeof seat.areaId === "object" ? seat.areaId : null;
+
       const zoneName =
-        areaObj?.name || areaObj?.zoneName || areaObj?.code || String(seat.areaId);
+        areaObj?.name ||
+        areaObj?.zoneName ||
+        areaObj?.code ||
+        String(seat.areaId);
 
       const hold = holdBySeatId.get(String(seat._id));
-      const status = !seat.isActive ? "occupied" : hold ? "held" : "available";
+
+      const status = !seat.isActive
+        ? "occupied"
+        : hold
+          ? "held"
+          : "available";
 
       return {
         seatId: String(seat._id),

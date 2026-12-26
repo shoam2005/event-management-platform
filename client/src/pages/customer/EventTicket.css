@@ -1,0 +1,322 @@
+
+/* עמוד הכרטיסים */
+
+.event-tickets-page {
+  width: 100%;
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 35px 24px;
+  color: var(--color-text);
+  font-family: inherit;
+}
+
+/* פרטי האירוע */
+
+.event-info {
+  display: flex;
+  gap: 30px;
+  align-items: center;
+  margin-bottom: 45px;
+  padding: 25px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.event-info-image {
+  width: 40%;
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.event-info-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.event-info-content h1 {
+  margin: 0 0 15px;
+  color: var(--color-primary-dark);
+  font-size: 30px;
+}
+
+.event-info-description {
+  margin: 0 0 25px;
+  color: var(--color-text-secondary);
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+.event-info-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 35px;
+}
+
+.event-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.event-info-item span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.event-info-item strong {
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+/* אזור הכרטיסים */
+
+.tickets-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 25px;
+}
+
+.tickets-section-header h2 {
+  margin: 0;
+  color: var(--color-primary-dark);
+  font-size: 25px;
+}
+
+.tickets-section-header span {
+  padding: 7px 15px;
+  border-radius: 20px;
+  background: var(--color-background-pink);
+  color: var(--color-primary-dark);
+  font-weight: 600;
+}
+
+.tickets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 35px;
+}
+
+/* כרטיס יחיד */
+
+.ticket-item {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.event-ticket {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2048 / 741;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  background: var(--color-background);
+  font-family: inherit;
+  color: #5d1024;
+}
+
+.ticket-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* ארבעת המלבנים בצד שמאל */
+
+.ticket-field {
+  position: absolute;
+  left: 2.7%;
+  width: 22.1%;
+  height: 10.2%;
+  padding: 0 1%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #d8c9c9;
+  border-radius: 3px;
+  box-shadow: 0 2px 5px #00000025;
+  font-size: clamp(7px, 1.05vw, 14px);
+}
+
+.ticket-event {
+  top: 6.4%;
+}
+
+.ticket-date {
+  top: 28.4%;
+}
+
+.ticket-address {
+  top: 51.2%;
+}
+
+.ticket-phone {
+  top: 75.2%;
+}
+
+.ticket-field-label {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ticket-field-value {
+  color: #292238;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* קוד QR */
+
+.ticket-qr {
+  position: absolute;
+  left: 42.3%;
+  top: 29.5%;
+  width: 14.5%;
+  height: 39%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+}
+
+.ticket-qr img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ticket-qr-placeholder {
+  font-size: clamp(20px, 4vw, 48px);
+  font-weight: 700;
+  color: #5d1024;
+}
+
+/* מספר הכרטיס */
+
+.ticket-number {
+  position: absolute;
+  left: 41%;
+  top: 76%;
+  width: 16.5%;
+  height: 6.5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: clamp(7px, 1vw, 13px);
+  font-weight: 600;
+  color: #5d1024;
+  white-space: nowrap;
+}
+
+/* כרטיס שמומש */
+
+.event-ticket-used {
+  opacity: 0.5;
+}
+
+.ticket-used-label {
+  position: absolute;
+  top: 40%;
+  left: 62%;
+  padding: 10px 22px;
+  transform: rotate(-12deg);
+  border: 3px solid #5d1024;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #5d1024;
+  font-size: clamp(12px, 2vw, 25px);
+  font-weight: 800;
+}
+
+/* כפתור הורדה */
+
+.ticket-download-button {
+  display: block;
+  margin: 15px 0 0 auto;
+  padding: 11px 22px;
+  border: none;
+  border-radius: 7px;
+  background: var(--color-primary-button);
+  color: var(--color-text-white);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* טעינה ושגיאות */
+
+.tickets-loading,
+.tickets-error {
+  padding: 60px 20px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 18px;
+}
+
+/* התאמה למסכים קטנים */
+
+@media (max-width: 700px) {
+  .event-tickets-page {
+    padding: 20px 12px;
+  }
+
+  .event-info {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .event-info-image {
+    width: 100%;
+    max-height: 220px;
+  }
+
+  .event-info-content h1 {
+    font-size: 23px;
+  }
+
+  .event-info-details {
+    gap: 15px;
+  }
+
+  .tickets-section-header h2 {
+    font-size: 20px;
+  }
+
+  .ticket-field {
+    padding: 0 2px;
+    gap: 2px;
+    font-size: clamp(5px, 1.05vw, 9px);
+  }
+
+  .ticket-field-label {
+    font-size: inherit;
+  }
+
+  .ticket-number {
+    font-size: clamp(5px, 0.9vw, 9px);
+  }
+
+  .ticket-used-label {
+    padding: 4px 8px;
+    border-width: 1px;
+  }
+
+  .ticket-download-button {
+    font-size: 13px;
+    padding: 9px 15px;
+  }
+}

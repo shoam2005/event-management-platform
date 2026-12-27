@@ -25,10 +25,6 @@ const validateUniqueAreas = (tiers) => {
 };
 
 const agendaItemSchema = new mongoose.Schema({
-    time: {
-        type: String,
-        required: true,
-    },
     title: {
         type: String,
         required: true,
@@ -37,6 +33,7 @@ const agendaItemSchema = new mongoose.Schema({
     description: {
         type: String,
         default: "",
+        trim: true,
     },
 });
 

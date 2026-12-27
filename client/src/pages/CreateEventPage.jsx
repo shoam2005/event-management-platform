@@ -56,7 +56,6 @@ export default function CreateEventPage() {
             agenda: [
                 ...prev.agenda,
                 {
-                    time: '',
                     title: '',
                     description: '',
                 },
@@ -225,17 +224,6 @@ export default function CreateEventPage() {
                     {eventData.agenda.map((item, index) => (
                         <div key={index}>
                             <h3>מפגש {index + 1}</h3>
-
-                            <div>
-                                <label>שעה</label>
-                                <input
-                                    type="time"
-                                    value={item.time}
-                                    onChange={(e) =>
-                                        handleAgendaChange(index, 'time', e.target.value)
-                                    }
-                                />
-                            </div>
 
                             <div>
                                 <label>שם המפגש</label>

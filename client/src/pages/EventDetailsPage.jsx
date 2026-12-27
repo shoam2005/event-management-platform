@@ -88,19 +88,37 @@ export default function EventDetailsPage() {
                     </div>
                 </div>
 
-                <section className="pricing-section">
-                    <h2>מחירי כרטיסים</h2>
+                {/* סדר היום של האירוע */}
+                {event.agenda && event.agenda.length > 0 && (
+                    <section className="agenda-section">
+                        <h2>סדר היום</h2>
 
-                    <div className="pricing-list">
-                        {event.pricingTiers.map((tier) => (
-                            <div className="pricing-item" key={tier._id}>
-                                <h3>{tier.areaId?.name}</h3>
-                                <p>{tier.price} ₪</p>
-                            </div>
-                        ))}
-                    </div>
-                </section>
+                        <div className="agenda-list">
+                            {event.agenda.map((item, index) => (
+                                <div className="agenda-item" key={item._id || index}>
+                                    <h3>
+                                        {index + 1}. {item.title}
+                                    </h3>
 
+                                    {item.description && (
+                                        <p>{item.description}</p>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
+                {/* מעבר למפת הישיבה של האירוע */}
+                <Link
+                    className="seating-link"
+                    to={`/events/${event._id}/seating`}
+                >
+                    לבחירת מושבים
+                    <span>←</span>
+                </Link>
+
+                {/* חזרה לקטלוג האירועים */}
                 <Link className="back-link" to="/events">
                     חזרה לקטלוג האירועים
                     <span>←</span>

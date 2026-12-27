@@ -1,0 +1,35 @@
+:root {
+  /* צבעי מותג */
+  --color-primary: #a04483;
+  --color-primary-button: #922d78;
+  --color-primary-dark: #71215e;
+
+  /* צבעי רקע */
+  --color-background: #ffffff;
+  --color-surface-hover: #faf6fb;
+  --color-background-pink: #f8eaf3;
+  --color-background-purple: #f5f0ff;
+
+  /* צבעי טקסט */
+  --color-text: #292238;
+  --color-text-dark: #30233f;
+  --color-text-secondary: #55465f;
+  --color-text-muted: #827889;
+  --color-text-white: #ffffff;
+  --color-text-placeholder: #987b9d;
+  --color-text-message: #66566e;
+  --color-text-price: #9b3978;
+
+  /* גבולות */
+  --color-border: #eee6ef;
+  --color-border-input: #e5d9e8;
+  --color-border-price: #f0dce9;
+
+  /* הודעות */
+  --color-error: #dc2626;
+
+  /* צללים */
+  --shadow-card: 0 5px 20px #41284b14;
+  --shadow-card-hover: 0 10px 26px #41284b1f;
+  --shadow-focus: 0 0 0 3px #a044831f;
+}

@@ -31,6 +31,11 @@ const eventSchema = new mongoose.Schema(
             ref: "User",
             required: true,
         },
+        hallId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Hall",
+            required: true,
+        },
         eventDate: {
             type: Date,
             required: true,

@@ -83,40 +83,45 @@ const hallSchema = new mongoose.Schema(
 );
 
 // ולידציה למניעת כפילויות בתוך אותו אולם (אזורים, שורות ומושבים)
-hallSchema.pre("validate", function (next) {
+// ולידציה למניעת כפילויות בתוך אותו אולם
+hallSchema.pre("validate", function () {
   const zoneNames = new Set();
 
   for (const zone of this.zones || []) {
     const normalizedZone = zone.name?.trim().toLowerCase();
+
     if (zoneNames.has(normalizedZone)) {
-      return next(new Error(`Duplicate zone name in hall: ${zone.name}`));
+      throw new Error(
+        `Duplicate zone name in hall: ${zone.name}`
+      );
     }
+
     zoneNames.add(normalizedZone);
 
     const rowNumbers = new Set();
+
     for (const row of zone.rows || []) {
       if (rowNumbers.has(row.rowNumber)) {
-        return next(
-          new Error(`Duplicate row number ${row.rowNumber} in zone ${zone.name}`)
+        throw new Error(
+          `Duplicate row number ${row.rowNumber} in zone ${zone.name}`
         );
       }
+
       rowNumbers.add(row.rowNumber);
 
       const seatNumbers = new Set();
+
       for (const seat of row.seats || []) {
         if (seatNumbers.has(seat.seatNumber)) {
-          return next(
-            new Error(
-              `Duplicate seat number ${seat.seatNumber} in row ${row.rowNumber}, zone ${zone.name}`
-            )
+          throw new Error(
+            `Duplicate seat number ${seat.seatNumber} in row ${row.rowNumber}, zone ${zone.name}`
           );
         }
+
         seatNumbers.add(seat.seatNumber);
       }
     }
   }
-
-  next();
 });
 
 const Hall = mongoose.model("Hall", hallSchema);

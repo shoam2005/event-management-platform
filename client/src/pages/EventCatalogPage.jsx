@@ -117,21 +117,6 @@ export default function EventCatalogPage() {
                                         </p>
                                     </div>
 
-                                    <div className="event-prices">
-                                        <h4>מחירי כרטיסים</h4>
-
-                                        <div className="price-list">
-                                            {event.pricingTiers.map((tier) => (
-                                                <span
-                                                    className="price-tag"
-                                                    key={tier._id}
-                                                >
-                                                    {tier.area} · {tier.price} ₪
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
-
                                     <Link
                                         className="event-link"
                                         to={`/events/${event._id}`}

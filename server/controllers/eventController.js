@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Seat from "../models/Seat.js";

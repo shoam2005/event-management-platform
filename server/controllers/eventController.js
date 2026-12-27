@@ -1,5 +1,6 @@
+
 import mongoose from "mongoose";
-import Event from "../models/Event.js"
+import Event from "../models/Event.js";
 import Seat from "../models/Seat.js";
 import SeatReservation from "../models/seatReservation.js";
 import Hall from "../models/Hall.js";
@@ -30,20 +31,19 @@ function buildEventSeats(hall, eventId) {
 
 // שליפת כל האירועים ממסד הנתונים
 export const getEvents = async (req, res, next) => {
-    try {
-        const events = await Event.find({
-            status: "upcoming",
-            eventDate: { $gte: new Date() },
-        });
+  try {
+    const events = await Event.find({
+      status: "upcoming",
+      eventDate: { $gte: new Date() },
+    });
 
-        return res.status(200).json({
-            count: events.length,
-            events,
-        });
-    } catch (error) {
-        return next(error);
-    }
-
+    return res.status(200).json({
+      count: events.length,
+      events,
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
 
 // שליפת אירוע מסוים לפי המזהה שלו

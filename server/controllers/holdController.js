@@ -1,6 +1,6 @@
 
 import mongoose from "mongoose"
-import SeatReservation from "../models/SeatReservation.js"
+import SeatReservation from "../models/seatReservation.js"
 import Seat from "../models/Seat.js"
 
 export async function createHold(req, res) {

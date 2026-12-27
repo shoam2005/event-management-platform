@@ -28,7 +28,7 @@ export default function SeatingMap({
   heldSeats = [],
   selectedSeats = [],
   seatMetaByKey = {},
-  
+
   priceByZone = new Map(),
   onToggleSeat,
   isLoading = false,
@@ -93,9 +93,12 @@ export default function SeatingMap({
     );
 
     const meta = seatMetaByKey[key];
-    const price = priceByZone.get(zoneName.trim());
-    const isSelected = selectedSet.has(key);
-    
+    // זיהוי אות האזור (A-E)
+    const code = resolveAreaCode(area);
+
+    // שליפת המחיר לפי אות האזור
+    const price = priceByZone.get(code); const isSelected = selectedSet.has(key);
+
 
     const isOccupied =
       occupiedSet.has(key) || meta?.status === 'occupied';
@@ -109,12 +112,12 @@ export default function SeatingMap({
     );
 
     const isBlocked =
-  !meta?.seatId ||
-  (!isSelected && (
-    isOccupied ||
-    isHeld ||
-    meta.status !== 'available'
-  ));
+      !meta?.seatId ||
+      (!isSelected && (
+        isOccupied ||
+        isHeld ||
+        meta.status !== 'available'
+      ));
     let state = 'available';
     let status = 'פנוי';
 
@@ -152,7 +155,7 @@ export default function SeatingMap({
         disabled={isBlocked}
         aria-label={description}
         aria-pressed={isSelected}
-        
+
         title={description}
         onClick={() =>
           onToggleSeat?.({
@@ -178,8 +181,7 @@ export default function SeatingMap({
     if (!config) return null;
 
     const zoneName = area.name || area.zoneName;
-    const price = priceByZone.get(zoneName.trim());
-
+    const price = priceByZone.get(code);
     const count = area.rows.reduce(
       (sum, row) => sum + row.seats.length,
       0

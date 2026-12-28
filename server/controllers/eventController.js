@@ -28,7 +28,25 @@ function buildEventSeats(hall, eventId) {
   return seats;
 }
 
+// בדיקה האם המשתמש רשאי לצפות באירוע
+function canViewEvent(event, user) {
+  if (!user) return false;
+
+  const isAdmin = user.role === "admin";
+
+  const isOwner =
+    user.role === "organizer" &&
+    String(event.organizerId) === String(user.userId);
+
+  const isPublished =
+    event.publicationStatus === "published" ||
+    event.publicationStatus === undefined;
+
+  return isAdmin || isOwner || isPublished;
+}
+
 // שליפת אירועים שפורסמו כולל פרטי האזורים והתמחור
+// שליפת אירועים שפורסמו עבור הקטלוג הציבורי
 export const getEvents = async (req, res, next) => {
   try {
     const events = await Event.find({
@@ -38,12 +56,16 @@ export const getEvents = async (req, res, next) => {
         { publicationStatus: "published" },
         { publicationStatus: { $exists: false } },
       ],
-    }).populate("pricingTiers.areaId", "name capacity");
+    })
+      .select("_id title description image eventDate startTime endTime")
+      .sort({ eventDate: 1 })
+      .lean();
 
     return res.status(200).json({
       count: events.length,
       events,
     });
+
   } catch (error) {
     return next(error);
   }
@@ -68,32 +90,32 @@ export const getMyEvents = async (req, res, next) => {
 };
 
 // שליפת אירוע לפי מזהה כולל פרטי האזורים והתמחור
+// שליפת פרטי אירוע לאחר בדיקת הרשאות
 export const getEventById = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({
         message: "Event not found",
       });
     }
 
-    // חיפוש האירוע והוספת פרטי האזורים של התמחור
     const event = await Event.findById(id).populate(
       "pricingTiers.areaId",
       "name capacity"
     );
 
-    if (!event) {
+    if (!event || !canViewEvent(event, req.user)) {
       return res.status(404).json({
         message: "Event not found",
       });
     }
 
     return res.status(200).json({ event });
+
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -111,10 +133,10 @@ export const getEventAvailability = async (req, res, next) => {
 
     // שליפת האירוע, כולל מזהה האולם ופרטי אזורי התמחור
     const event = await Event.findById(id)
-      .select("hallId pricingTiers")
+      .select("hallId pricingTiers organizerId publicationStatus")
       .populate("pricingTiers.areaId", "name capacity");
 
-    if (!event) {
+    if (!event || !canViewEvent(event, req.user)) {
       return res.status(404).json({
         message: "Event not found",
       });

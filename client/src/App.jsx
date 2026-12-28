@@ -1,5 +1,5 @@
-import { Routes, Route, Link, Navigate } from 'react-router-dom'
-import { useAuth } from './context/AuthContext.jsx'
+import { Routes, Route } from 'react-router-dom'
+
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import EventSeatingPage from './pages/EventSeatingPage.jsx'
@@ -8,163 +8,72 @@ import EventDetailsPage from './pages/EventDetailsPage.jsx'
 import HallManagementPage from './pages/admin/HallManagementPage.jsx'
 import OrganizerDashboardPage from './pages/OrganizerDashboardPage.jsx'
 import CreateEventPage from './pages/CreateEventPage.jsx'
-import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import MyTicketsPage from './pages/customer/MyTicketsPage.jsx'
 import EventTicket from './pages/customer/EventTicket.jsx'
+
 import CheckoutPage from './pages/customer/CheckoutPage.jsx'
 import PaymentResultPage from './pages/customer/PaymentResultPage.jsx'
+
+import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
+import Navbar from './components/layout/Navbar.jsx'
+import Footer from './components/layout/Footer.jsx'
+import HomePage from './pages/HomePage.jsx'
+
 import './App.css'
 
 export default function App() {
-  const { user, isAuthenticated, logout } = useAuth()
-
   return (
-    <div dir="rtl">
-
-      <nav className="app-nav">
-
-        {/* קבוצת הניווט בצד ימין */}
-        <div className="app-nav-links">
-
-          <Link to="/events">קטלוג אירועים</Link>
-
-          {isAuthenticated && (
-            <>
-              <Link to="/my-tickets">הכרטיסים שלי</Link>
-
-              {user?.role === 'admin' && (
-                <Link to="/admin/halls">ניהול אולמות</Link>
-              )}
-
-              {user?.role === 'organizer' && (
-                <Link to="/organizer">לוח הבקרה שלי</Link>
-              )}
-            </>
-          )}
-
-        </div>
-
-        {/* פרטי המשתמש בצד שמאל */}
-        <div className="app-nav-account">
-
-          {isAuthenticated ? (
-            <>
-              <span>שלום, {user?.firstName}</span>
-
-              <button
-                type="button"
-                className="logout-button"
-                onClick={logout}
-              >
-                התנתקות
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login">התחברות</Link>
-              <Link to="/register">הרשמה</Link>
-            </>
-          )}
-
-        </div>
-      </nav>
+    <div className="app-layout" dir="rtl">
+      <Navbar />
 
       <main className="app-main">
         <Routes>
-
-          <Route
-            path="/"
-            element={<Navigate to="/events" replace />}
-          />
-
-          <Route
-            path="/events/:eventId/seating"
-            element={<EventSeatingPage />}
-          />
-
-          <Route
-            path="/seating"
-            element={<Navigate to="/events" replace />}
-          />
-
+          {/* עמודים ציבוריים */}
+          <Route path="/" element={<HomePage />} />
+          <Route path="/events" element={<EventCatalogPage />} />
           <Route path="/login" element={<LoginPage />} />
-
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* נתיבים למשתמשים מחוברים */}
+          {/* עמודים למשתמשים מחוברים */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/events/:id" element={<EventDetailsPage />} />
 
-            <Route
-              path="/my-tickets"
-              element={<MyTicketsPage />}
-            />
+            <Route path="/events/:eventId/seating" element={<EventSeatingPage />} />
 
-            <Route
-              path="/my-tickets/:id"
-              element={<EventTicket />}
-            />
+            <Route path="/seating" element={<EventSeatingPage />} />
 
-            <Route
-              path="/events/:eventId/checkout"
-              element={<CheckoutPage />}
-            />
+            <Route path="/my-tickets" element={<MyTicketsPage />} />
 
-            <Route
-              path="/payment/success"
-              element={<PaymentResultPage key="success" />}
-            />
+            <Route path="/my-tickets/:id" element={<EventTicket />} />
 
-            <Route
-              path="/payment/cancel"
-              element={<PaymentResultPage key="cancel" cancelled />}
-            />
+            {/* סיכום הזמנה */}
+            <Route path="/events/:eventId/checkout" element={<CheckoutPage />} />
 
+            {/* הצלחת תשלום */}
+            <Route path="/payment/success" element={<PaymentResultPage key="success" />} />
+
+            {/* ביטול תשלום */}
+            <Route path="/payment/cancel" element={<PaymentResultPage key="cancel" cancelled />} />
           </Route>
 
-          {/* נתיבי מנהל */}
-          <Route
-            element={<ProtectedRoute allowedRoles={['admin']} />}
-          >
-            <Route
-              path="/admin/halls"
-              element={<HallManagementPage />}
-            />
+          {/* עמודים למנהל המערכת */}
+          <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+            <Route path="/admin/halls" element={<HallManagementPage />} />
           </Route>
 
-          {/* נתיבי מארגן */}
-          <Route
-            element={<ProtectedRoute allowedRoles={['admin', 'organizer']} />}
-          >
+          {/* עמודים למארגני אירועים */}
+          <Route element={<ProtectedRoute allowedRoles={['admin', 'organizer']} />}>
+            <Route path="/organizer" element={<OrganizerDashboardPage />} />
 
-            <Route
-              path="/organizer"
-              element={<OrganizerDashboardPage />}
-            />
-
-            <Route
-              path="/organizer/create-event"
-              element={<CreateEventPage />}
-            />
-
+            <Route path="/organizer/create-event" element={<CreateEventPage />} />
           </Route>
 
-          <Route
-            path="/events"
-            element={<EventCatalogPage />}
-          />
-
-          <Route
-            path="/events/:id"
-            element={<EventDetailsPage />}
-          />
-
-          <Route
-            path="*"
-            element={<h2>404 - העמוד לא נמצא</h2>}
-          />
-
+          {/* עמוד לא קיים */}
+          <Route path="*" element={<h2>404 - העמוד לא נמצא</h2>} />
         </Routes>
       </main>
+
+      <Footer />
     </div>
   )
 }

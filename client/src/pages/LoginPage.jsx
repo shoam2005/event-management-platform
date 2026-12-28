@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import './LoginPage.css'
 
@@ -13,6 +13,8 @@ export default function LoginPage() {
 
   const { login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from
 
   // שליחת פרטי ההתחברות לשרת
   const handleSubmit = async (event) => {
@@ -22,7 +24,25 @@ export default function LoginPage() {
 
     try {
       await login({ email, password })
-      navigate('/events')
+
+      const pathname = from?.pathname
+
+      const isInternalPath =
+        typeof pathname === 'string' &&
+        pathname.startsWith('/') &&
+        !pathname.startsWith('//') &&
+        !pathname.includes('\\')
+
+      navigate(
+        isInternalPath
+          ? {
+            pathname,
+            search: from.search || '',
+            hash: from.hash || '',
+          }
+          : '/',
+        { replace: true }
+      )
     } catch (err) {
       setError(err.message || 'ההתחברות נכשלה')
     } finally {
@@ -65,7 +85,10 @@ export default function LoginPage() {
         </form>
 
         <p className="login-register-link">
-          עדיין אין לך חשבון? <Link to="/register">להרשמה</Link>
+          עדיין אין לך חשבון?{' '}
+          <Link to="/register" state={{ from }}>
+            להרשמה
+          </Link>
         </p>
       </div>
     </section>

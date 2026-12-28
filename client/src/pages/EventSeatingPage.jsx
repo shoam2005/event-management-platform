@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
-import SeatingMap, { buildSeatKey } from '../components/seatingMap/SeatingMap.jsx'
 
+import SeatingMap, { buildSeatKey } from '../components/seatingMap/SeatingMap.jsx'
 import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx'
 import { createSeatHold, fetchEventAvailability } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -14,7 +14,7 @@ export default function EventSeatingPage() {
   const eventId = routeEventId || import.meta.env.VITE_DEV_EVENT_ID || ''
 
   const navigate = useNavigate()
-  const { token } = useAuth()
+  const { token, isAuthLoading, logout } = useAuth()
 
   const [areas, setAreas] = useState([])
   const [availabilitySeats, setAvailabilitySeats] = useState([])
@@ -28,6 +28,8 @@ export default function EventSeatingPage() {
 
   // טעינת מבנה האולם וזמינות המושבים
   const loadAvailability = useCallback(async () => {
+    if (isAuthLoading || !token) return
+
     if (!eventId) {
       setError('חסר מזהה אירוע')
       setIsLoading(false)
@@ -37,24 +39,31 @@ export default function EventSeatingPage() {
     setError(null)
 
     try {
-      const data = await fetchEventAvailability(eventId)
-      console.log('מחירי האזורים שהתקבלו מהשרת:', data.pricingTiers)
+      const data = await fetchEventAvailability(eventId, token)
+
       setAreas(data.areas || [])
       setAvailabilitySeats(data.seats || [])
       setPricingTiers(data.pricingTiers || [])
     } catch (err) {
+      if (err.status === 401) {
+        logout()
+        return
+      }
+
       setError(err.message || 'שגיאה בטעינת מפת הישיבה')
     } finally {
       setIsLoading(false)
     }
-  }, [eventId])
+  }, [eventId, token, isAuthLoading, logout])
 
   // טעינה ראשונית ואיפוס הבחירה במעבר לאירוע אחר
   useEffect(() => {
+    if (isAuthLoading || !token) return
+
     setSelectedSeats([])
     setIsLoading(true)
     loadAvailability()
-  }, [loadAvailability])
+  }, [loadAvailability, isAuthLoading, token])
 
   // מיפוי נתוני המושבים לפי מפתח ייחודי
   const seatMetaByKey = useMemo(() => {
@@ -81,8 +90,7 @@ export default function EventSeatingPage() {
     [availabilitySeats],
   )
 
-  // מחירים קיימים, אם הוגדרו באירוע
-  // חילוץ אות האזור מתוך השם, למשל Zone A - Front Center
+  // חילוץ אות האזור מתוך השם
   const getZoneCode = (name) => {
     const normalizedName = String(name ?? '')
       .trim()
@@ -94,6 +102,7 @@ export default function EventSeatingPage() {
 
     return normalizedName.match(/\bZONE\s*([A-E])\b/)?.[1]
   }
+
   // מיפוי מחירים לפי אות האזור
   const priceByZone = useMemo(() => {
     const map = new Map()
@@ -163,7 +172,7 @@ export default function EventSeatingPage() {
     setSelectedSeats((prev) => prev.filter((seat) => seat.seatId !== seatId))
   }
 
-  // העברת המושבים הנבחרים לסיכום ההזמנה
+  // נעילת המושבים ומעבר לסיכום ההזמנה
   const handleProceedToCheckout = async () => {
     if (!selectedSeats.length) return
 

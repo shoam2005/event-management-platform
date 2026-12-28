@@ -1,9 +1,12 @@
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { fetchEventById } from "../services/api.js";
 import "./EventDetailsPage.css";
 
 export default function EventDetailsPage() {
     const { id } = useParams();
+    const { token, isAuthLoading, logout } = useAuth();
 
     // שמירת פרטי האירוע ומצבי העמוד
     const [event, setEvent] = useState(null);
@@ -12,32 +15,50 @@ export default function EventDetailsPage() {
 
     // שליפת פרטי האירוע לפי המזהה שבכתובת
     useEffect(() => {
-        const fetchEvent = async () => {
-            try {
-                const response = await fetch(
-                    `http://localhost:3000/api/events/${id}`
-                );
+        if (isAuthLoading || !token) return;
 
-                if (response.status === 404) {
-                    setError("האירוע לא נמצא.");
+        let active = true;
+
+        const fetchEvent = async () => {
+            setLoading(true);
+            setError("");
+            setEvent(null);
+
+            try {
+                const data = await fetchEventById(id, token);
+
+                if (active) {
+                    setEvent(data.event);
+                }
+
+            } catch (err) {
+                if (!active) return;
+
+                if (err.status === 401) {
+                    logout();
                     return;
                 }
 
-                if (!response.ok) {
-                    throw new Error("אירעה שגיאה בטעינת האירוע.");
+                if (err.status === 404) {
+                    setError("האירוע לא נמצא.");
+                } else {
+                    setError("אירעה שגיאה בטעינת האירוע.");
                 }
 
-                const data = await response.json();
-                setEvent(data.event);
-            } catch (error) {
-                setError(error.message);
             } finally {
-                setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
         };
 
         fetchEvent();
-    }, [id]);
+
+        return () => {
+            active = false;
+        };
+
+    }, [id, token, isAuthLoading, logout]);
 
     if (loading) {
         return <p className="details-message">טוען פרטי אירוע...</p>;

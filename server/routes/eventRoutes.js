@@ -24,14 +24,20 @@ router.get("/", getEvents);
 // שליפת האירועים של המפיק המחובר – פתוח גם למנהל, שנכנס ללוח המפיק
 router.get("/my-events", verifyToken, checkRole("admin", "organizer"), getMyEvents);
 
-// שליפת אירוע של המפיק המחובר בכל מצב (לעריכת טיוטה) – מפיק בלבד
+// שליפת אירוע של המפיק המחובר בכל מצב (לעריכת טיוטה) – מפיק בלבד.
+// חייב להופיע לפני "/:id", אחרת "my-events" ייתפס כמזהה אירוע
 router.get("/my-events/:id", verifyToken, checkRole("organizer"), getMyEventById);
 
-// שליפת אירוע מפורסם לפי מזהה (ציבורי)
-router.get("/:id", getEventById);
+// שליפת פרטי אירוע למשתמש מחובר בלבד. לקוח רואה רק אירוע שפורסם;
+// מפיק רואה גם את האירועים שלו, ומנהל רואה כל אירוע
+router.get("/:id", verifyToken, getEventById);
 
-
-router.get("/:id/availability", getEventAvailability);
+// שליפת זמינות מושבים למשתמש מחובר בלבד (אותם כללי צפייה)
+router.get(
+    "/:id/availability",
+    verifyToken,
+    getEventAvailability
+);
 
 // יצירת אירוע – מפיק בלבד (המנהל מאשר אירועים ואינו יוצר אותם)
 router.post("/", verifyToken, checkRole("organizer"), createEvent);

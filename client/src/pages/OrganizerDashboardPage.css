@@ -7,7 +7,7 @@
     margin: 0 auto;
     padding: 20px 10px 50px;
     color: #292238;
-    font-family: 'Heebo', sans-serif;
+    font-family: var(--font-family);
 }
 
 /* אזור הכותרת */
@@ -167,7 +167,7 @@
     padding: 12px 20px;
     border: 1px solid var(--color-primary-button);
     border-radius: 9px;
-    background: var(--color-background);
+    background: var(--color-surface);
     color: var(--color-primary-button);
     font-size: 15px;
     font-weight: 600;
@@ -271,7 +271,7 @@
     padding: 12px 20px;
     border: 1px solid var(--color-error);
     border-radius: 9px;
-    background: var(--color-background);
+    background: var(--color-surface);
     color: var(--color-error);
     font-family: inherit;
     font-size: 15px;

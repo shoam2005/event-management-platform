@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { apiRequest } from '../services/api.js'
 import './RegisterPage.css'
 
@@ -49,6 +49,8 @@ export default function RegisterPage({ variant = 'customer' }) {
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     const navigate = useNavigate()
+    const location = useLocation()
+    const from = location.state?.from
 
     // עדכון השדה שהמשתמש שינה
     const handleChange = (event) => {
@@ -72,8 +74,12 @@ export default function RegisterPage({ variant = 'customer' }) {
                 body: formData,
             })
 
-            // מעבר לדף ההתחברות המתאים עם הודעת הצלחה
-            navigate(config.loginPath, { state: { registered: true } })
+            // מעבר לדף ההתחברות המתאים עם הודעת הצלחה,
+            // תוך שמירת כתובת היעד המקורית (from) לאחר ההתחברות
+            navigate(config.loginPath, {
+                state: { registered: true, from },
+                replace: true,
+            })
         } catch (err) {
             setError(getRegisterErrorMessage(err))
         } finally {
@@ -148,7 +154,9 @@ export default function RegisterPage({ variant = 'customer' }) {
 
                 <p className="register-login-link">
                     {config.loginPrompt}{' '}
-                    <Link to={config.loginPath}>להתחברות</Link>
+                    <Link to={config.loginPath} state={{ from }}>
+                        להתחברות
+                    </Link>
                 </p>
             </div>
         </section>

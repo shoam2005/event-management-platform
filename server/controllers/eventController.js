@@ -16,6 +16,7 @@ import {
   getPublicationStatus,
   deleteEventWithSeats,
   PUBLISHED_OR_PENDING_FILTER,
+  SALES_FIELDS,
 } from "../utils/eventLifecycle.js";
 
 // יצירת מושבים עבור כנס חדש לפי מבנה האולם
@@ -250,16 +251,41 @@ async function explainOrganizerFailure(id, userId, action) {
   return { code: 409, message: "Event state has changed. Please reload" };
 }
 
-// שליפת אירועים שפורסמו כולל פרטי האזורים והתמחור (קטלוג ציבורי).
+// השדות שהקטלוג ודף הבית מציגים, ובנוסף השדות שנדרשים לחישוב salesStatus
+const CATALOG_FIELDS = `_id title description image eventDate startTime endTime ${SALES_FIELDS}`;
+
+// תנאי מונגו לאירוע שהמשתמש המחובר רשאי לצפות בו:
+// מנהל – כל אירוע; מפיק – אירוע שפורסם או אירוע שלו; לקוח – אירוע שפורסם.
+// הבדיקה נעשית בשאילתה ולא על המסמך שנטען: Mongoose ממלא באירוע ישן
+// ללא השדה את ברירת המחדל "draft", ובדיקה בזיכרון הייתה מסתירה אותו
+function buildViewableEventFilter(id, user) {
+  if (user?.role === "admin") {
+    return { _id: id };
+  }
+
+  const allowed = [...PUBLISHED_FILTER.$or];
+
+  if (user?.role === "organizer") {
+    allowed.push({ organizerId: user.userId });
+  }
+
+  return { _id: id, $or: allowed };
+}
+
+// שליפת אירועים שפורסמו עבור הקטלוג הציבורי ודף הבית.
 // טיוטות ואירועים שממתינים לאישור לא מוצגים. אירועים של היום (לפי
-// שעון ישראל) עדיין מוצגים. כל אירוע מוחזר בלי שדות פנימיים ועם salesStatus
+// שעון ישראל) עדיין מוצגים. כל אירוע מוחזר בלי שדות פנימיים ועם salesStatus.
+// lean: אירוע ישן ללא publicationStatus נשאר בלי השדה ונחשב "פורסם"
 export const getEvents = async (req, res, next) => {
   try {
     const events = await Event.find({
       status: "upcoming",
       eventDate: { $gte: getZoneTodayAsEventDate() },
       ...PUBLISHED_FILTER,
-    }).populate("pricingTiers.areaId", "name capacity");
+    })
+      .select(CATALOG_FIELDS)
+      .sort({ eventDate: 1 })
+      .lean();
 
     const now = new Date();
 
@@ -267,6 +293,7 @@ export const getEvents = async (req, res, next) => {
       count: events.length,
       events: events.map((event) => toPublicEvent(event, now)),
     });
+
   } catch (error) {
     return next(error);
   }
@@ -321,24 +348,21 @@ export const getMyEventById = async (req, res, next) => {
   }
 };
 
-// שליפת אירוע לפי מזהה כולל פרטי האזורים והתמחור (נתיב ציבורי).
-// רק אירועים מפורסמים (או ישנים ללא השדה) – טיוטות וממתינים מחזירים 404
+// שליפת פרטי אירוע כולל פרטי האזורים והתמחור, למשתמש מחובר בלבד.
+// אירוע שהמשתמש אינו רשאי לראות מחזיר 404 (בלי לחשוף שהוא קיים)
 export const getEventById = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({
         message: "Event not found",
       });
     }
 
-    // חיפוש האירוע (רק אם פורסם) והוספת פרטי האזורים של התמחור
-    const event = await Event.findOne({
-      _id: id,
-      ...PUBLISHED_FILTER,
-    }).populate("pricingTiers.areaId", "name capacity");
+    const event = await Event.findOne(buildViewableEventFilter(id, req.user))
+      .populate("pricingTiers.areaId", "name capacity")
+      .lean();
 
     if (!event) {
       return res.status(404).json({
@@ -349,7 +373,7 @@ export const getEventById = async (req, res, next) => {
     // בלי שדות פנימיים (בקשות ביטול, סיבות), ועם מצב המכירה בלבד
     return res.status(200).json({ event: toPublicEvent(event) });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -366,7 +390,8 @@ export const getEventAvailability = async (req, res, next) => {
     }
 
     // שליפת האירוע, כולל מזהה האולם ופרטי אזורי התמחור
-    const event = await Event.findById(id)
+    // (רק אם המשתמש רשאי לצפות באירוע – אותם כללים כמו בפרטי האירוע)
+    const event = await Event.findOne(buildViewableEventFilter(id, req.user))
       .select("hallId pricingTiers")
       .populate("pricingTiers.areaId", "name capacity");
 

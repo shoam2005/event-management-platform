@@ -37,8 +37,10 @@ function getLoginErrorMessage(err) {
 export default function LoginPage({ variant = 'customer' }) {
   const texts = LOGIN_TEXTS[variant] || LOGIN_TEXTS.customer
 
-  // הודעת הצלחה שמגיעה מדף ההרשמה (דרך state של הניווט)
+  // state של הניווט: הודעת הצלחה מדף ההרשמה, וכתובת היעד (from)
+  // שאליה המשתמש ניסה להגיע לפני שהועבר להתחברות
   const location = useLocation()
+  const from = location.state?.from
   const successMessage = location.state?.registered
     ? 'החשבון נוצר בהצלחה. אפשר להתחבר עכשיו'
     : ''
@@ -60,8 +62,28 @@ export default function LoginPage({ variant = 'customer' }) {
 
     try {
       const data = await login({ email, password })
-      // הפניה לעמוד הבית לפי התפקיד שהשרת החזיר
-      navigate(getHomePathByRole(data.user?.role))
+
+      const pathname = from?.pathname
+
+      // רק נתיב פנימי באתר (לא כתובת חיצונית) נחשב יעד חוקי
+      const isInternalPath =
+        typeof pathname === 'string' &&
+        pathname.startsWith('/') &&
+        !pathname.startsWith('//') &&
+        !pathname.includes('\\')
+
+      // חזרה לעמוד שהמשתמש ניסה להגיע אליו; אחרת – עמוד הבית של התפקיד
+      // שהשרת החזיר. עמוד שאינו מותר לתפקיד יופנה שוב ב-ProtectedRoute
+      navigate(
+        isInternalPath
+          ? {
+            pathname,
+            search: from.search || '',
+            hash: from.hash || '',
+          }
+          : getHomePathByRole(data.user?.role),
+        { replace: true }
+      )
     } catch (err) {
       setError(getLoginErrorMessage(err))
     } finally {
@@ -109,7 +131,9 @@ export default function LoginPage({ variant = 'customer' }) {
 
         <p className="login-register-link">
           {texts.registerPrompt}{' '}
-          <Link to={texts.registerPath}>{texts.registerLabel}</Link>
+          <Link to={texts.registerPath} state={{ from }}>
+            {texts.registerLabel}
+          </Link>
         </p>
       </div>
     </section>

@@ -1,13 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap');
-
-/* מעטפת לוח הבקרה של המנהל. כל ה-classes מתחילים ב-admin- כדי לא להתנגש בעיצובים אחרים */
+/* מעטפת לוח הבקרה של המנהל. כל ה-classes מתחילים ב-admin- כדי לא להתנגש בעיצובים אחרים.
+   הגופן (Rubik) מגיע מהעיצוב הגלובלי */
 .admin-dashboard {
   direction: rtl;
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px 10px 50px;
   color: var(--color-text);
-  font-family: 'Heebo', sans-serif;
 }
 
 /* כותרת – באותו סגנון כמו לוח המפיק */
@@ -57,7 +55,7 @@
   padding: 22px;
   border: 1px solid var(--color-border);
   border-radius: 16px;
-  background: var(--color-background);
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
@@ -103,7 +101,7 @@
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: 16px;
-  background: var(--color-background);
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
@@ -205,7 +203,7 @@
   padding: 6px 14px;
   border: 1px solid var(--color-error);
   border-radius: 8px;
-  background: var(--color-background);
+  background: var(--color-surface);
   color: var(--color-error);
   font-family: inherit;
   font-size: 14px;
@@ -279,7 +277,7 @@
   padding: 6px 16px;
   border: 1px solid var(--color-error);
   border-radius: 20px;
-  background: var(--color-background);
+  background: var(--color-surface);
   color: var(--color-error);
   font-family: inherit;
   font-weight: 600;

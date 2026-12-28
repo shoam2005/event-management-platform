@@ -9,7 +9,7 @@
     min-height: 70vh;
     padding: 30px 15px 50px;
     color: var(--color-text);
-    font-family: 'Heebo', sans-serif;
+    font-family: var(--font-family);
 }
 
 /* כרטיס ההתחברות */
@@ -19,7 +19,7 @@
     padding: 38px;
     border: 1px solid var(--color-border);
     border-radius: 18px;
-    background: var(--color-background);
+    background: var(--color-surface);
     box-shadow: var(--shadow-card);
 }
 
@@ -32,7 +32,7 @@
     text-align: center;
 }
 
-.login-card > p {
+.login-card>p {
     margin: 0 0 30px;
     color: var(--color-text-muted);
     font-size: 16px;
@@ -56,13 +56,13 @@
     width: 100%;
     box-sizing: border-box;
     padding: 13px 14px;
-    border: 1px solid var(--color-border-input);
-    border-radius: 9px;
-    background: var(--color-background);
-    color: var(--color-text-dark);
     font-family: inherit;
     font-size: 15px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-input);
+    border-radius: 9px;
+    color: var(--color-text);
 }
 
 .login-card input:focus {

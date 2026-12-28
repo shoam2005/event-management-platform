@@ -113,6 +113,7 @@ export default function EventDetailsPage() {
                 <Link
                     className="seating-link"
                     to={`/events/${event._id}/seating`}
+                    state={{ event }}
                 >
                     לבחירת מושבים
                     <span>←</span>

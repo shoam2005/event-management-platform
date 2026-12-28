@@ -28,11 +28,11 @@ export function fetchEventAvailability(eventId) {
   return apiRequest(`/events/${eventId}/availability`);
 }
 
-export function createSeatHold({ eventId, seatId }, token) {
+export function createSeatHold({ eventId, seatIds }, token) {
   return apiRequest('/holds', {
     method: 'POST',
     token,
-    body: { eventId, seatId },
+    body: { eventId, seatIds },
   });
 }
 

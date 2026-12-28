@@ -1,25 +1,98 @@
-/* עיצוב כפתור ההתנתקות */
+/* סרגל הניווט */
+.app-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-family);
+}
 
-.logout-button {
-  padding: 8px 18px;
-  border: 1px solid #a04483;
-  border-radius: 20px;
-  background-color: #fff7fb;
-  color: #922d78;
+/* קבוצות הניווט והמשתמש */
+.app-nav-links,
+.app-nav-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.app-nav-account {
+  margin-inline-start: auto;
+}
+
+/* קישורי הניווט */
+.app-nav a {
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.app-nav a:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-primary);
+}
+
+/* עיצוב העמוד הפעיל */
+.app-nav a.active {
+  background: var(--color-background-pink);
+  color: var(--color-primary-dark);
+}
+
+/* שם המשתמש */
+.app-nav-account span {
+  color: var(--color-text-dark);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* כפתור ההתנתקות */
+.app-nav .logout-button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-primary-button);
+  color: var(--color-text-white);
   font-family: var(--font-family);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s;
 }
 
-.logout-button:hover {
-  background-color: #922d78;
-  color: white;
-  box-shadow: 0 3px 10px rgba(160, 68, 131, 0.2);
+.app-nav .logout-button:hover {
+  background: var(--color-primary-dark);
 }
 
-.logout-button:focus-visible {
-  outline: 2px solid #a04483;
+.app-nav a:focus-visible,
+.app-nav .logout-button:focus-visible {
+  outline: 2px solid var(--color-primary);
   outline-offset: 3px;
+}
+
+/* תוכן העמוד */
+.app-main {
+  padding: 24px;
+}
+
+/* התאמה לנייד */
+@media (max-width: 768px) {
+  .app-nav {
+    padding: 12px 16px;
+  }
+
+  .app-nav-account {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .app-main {
+    padding: 16px;
+  }
 }

@@ -31,11 +31,9 @@
     justify-content: center;
     width: 100%;
     height: 100%;
-    background: linear-gradient(
-        135deg,
-        var(--color-background-pink),
-        var(--color-background-purple)
-    );
+    background: linear-gradient(135deg,
+            var(--color-background-pink),
+            var(--color-background-purple));
     color: var(--color-text-placeholder);
     font-size: 22px;
 }
@@ -166,6 +164,40 @@
     background: var(--color-surface-hover);
     color: var(--color-text-message);
     text-align: center;
+}
+
+/* כפתור מעבר למפת הישיבה */
+.seating-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 28px;
+    padding: 15px 20px;
+    border-radius: 12px;
+    background: var(--color-primary-button);
+    color: var(--color-text-white);
+    text-decoration: none;
+    font-size: 17px;
+    font-weight: 700;
+    box-shadow: var(--shadow-card);
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.seating-link:hover {
+    background: var(--color-primary-dark);
+    transform: translateY(-2px);
+}
+
+.seating-link span {
+    font-size: 20px;
+    transition: transform 0.2s ease;
+}
+
+.seating-link:hover span {
+    transform: translateX(-4px);
 }
 
 /* התאמה למסכים קטנים */

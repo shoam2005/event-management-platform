@@ -37,7 +37,7 @@ export default function EventSeatingPage() {
 
     try {
       const data = await fetchEventAvailability(eventId);
-
+      console.log('מחירי האזורים שהתקבלו מהשרת:', data.pricingTiers);
       setAreas(data.areas || []);
       setAvailabilitySeats(data.seats || []);
       setPricingTiers(data.pricingTiers || []);
@@ -93,22 +93,29 @@ export default function EventSeatingPage() {
   );
 
   // מחירים קיימים, אם הוגדרו באירוע
+  // חילוץ אות האזור מתוך השם, למשל Zone A - Front Center
+  const getZoneCode = (name) =>
+    String(name || '').match(/\bZONE\s*([A-E])\b/i)?.[1]?.toUpperCase();
+
+  // מיפוי מחירים לפי אות האזור
   const priceByZone = useMemo(() => {
     const map = new Map();
 
     for (const tier of pricingTiers) {
-      const zoneName = tier.zoneName || tier.area;
+      const zoneName =
+        tier.areaId?.name || tier.zoneName || tier.area;
+
+      const zoneCode = getZoneCode(zoneName);
       const price = Number(tier.price);
 
       if (
-        typeof zoneName === 'string' &&
-        zoneName.trim() &&
+        zoneCode &&
         tier.price != null &&
         tier.price !== '' &&
         Number.isFinite(price) &&
         price >= 0
       ) {
-        map.set(zoneName.trim(), price);
+        map.set(zoneCode, price);
       }
     }
 

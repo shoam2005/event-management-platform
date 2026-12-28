@@ -1,12 +1,14 @@
-import mongoose from 'mongoose'
-import Event from '../models/Event.js'
-import Seat from '../models/Seat.js'
-import SeatReservation from '../models/SeatReservation.js'
-import Hall from '../models/Hall.js'
 
-// יצירת מושבים לאירוע לפי מבנה האולם
+import mongoose from "mongoose";
+import Event from "../models/Event.js";
+import Seat from "../models/Seat.js";
+import SeatReservation from "../models/seatReservation.js";
+import Hall from "../models/Hall.js";
+import Area from "../models/Area.js";
+
+// יצירת מושבים עבור כנס חדש לפי מבנה האולם
 function buildEventSeats(hall, eventId) {
-  const seats = []
+  const seats = [];
 
   for (const zone of hall.zones) {
     for (const row of zone.rows) {
@@ -18,92 +20,118 @@ function buildEventSeats(hall, eventId) {
           seatNumber: seat.seatNumber,
           seatType: seat.seatType,
           isActive: true,
-        })
+        });
       }
     }
   }
 
-  return seats
+  return seats;
 }
 
-// שליפת כל האירועים ממסד הנתונים
+// שליפת אירועים שפורסמו כולל פרטי האזורים והתמחור
 export const getEvents = async (req, res, next) => {
   try {
     const events = await Event.find({
-      status: 'upcoming',
+      status: "upcoming",
       eventDate: { $gte: new Date() },
-    })
+      $or: [
+        { publicationStatus: "published" },
+        { publicationStatus: { $exists: false } },
+      ],
+    }).populate("pricingTiers.areaId", "name capacity");
 
     return res.status(200).json({
       count: events.length,
       events,
-    })
+    });
   } catch (error) {
-    return next(error)
+    return next(error);
   }
-}
+};
 
-// שליפת אירוע מסוים לפי המזהה שלו
+// שליפת כל האירועים של המארגן המחובר
+export const getMyEvents = async (req, res, next) => {
+  try {
+    const events = await Event.find({
+      organizerId: req.user.userId,
+    })
+      .sort({ createdAt: -1 })
+      .populate("pricingTiers.areaId", "name capacity");
+
+    return res.status(200).json({
+      count: events.length,
+      events,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// שליפת אירוע לפי מזהה כולל פרטי האזורים והתמחור
 export const getEventById = async (req, res, next) => {
   try {
-    const { id } = req.params
+    const { id } = req.params;
 
+    // בדיקה שהמזהה תקין לפני החיפוש במסד הנתונים
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({
-        message: 'Event not found',
-      })
+        message: "Event not found",
+      });
     }
 
-    const event = await Event.findById(id)
+    // חיפוש האירוע והוספת פרטי האזורים של התמחור
+    const event = await Event.findById(id).populate(
+      "pricingTiers.areaId",
+      "name capacity"
+    );
 
     if (!event) {
       return res.status(404).json({
-        message: 'Event not found',
-      })
+        message: "Event not found",
+      });
     }
 
-    return res.status(200).json({
-      event,
-    })
+    return res.status(200).json({ event });
   } catch (error) {
-    return next(error)
+    next(error);
   }
-}
+};
 
-// שליפת זמינות מושבים בזמן אמת לאירוע
+// שליפת זמינות מושבים בזמן אמת לאירוע (כולל seatId ונעילות פעילות)
 export const getEventAvailability = async (req, res, next) => {
   try {
-    const { id } = req.params
+    const { id } = req.params;
 
     // בדיקת תקינות מזהה האירוע
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
-        message: 'Invalid event ID format',
-      })
+        message: "Invalid event ID format",
+      });
     }
 
-    // שליפת האירוע
+    // שליפת האירוע, כולל מזהה האולם ופרטי אזורי התמחור
     const event = await Event.findById(id)
-      .select('hallId pricingTiers')
+      .select("hallId pricingTiers")
+      .populate("pricingTiers.areaId", "name capacity");
 
     if (!event) {
       return res.status(404).json({
-        message: 'Event not found',
-      })
+        message: "Event not found",
+      });
     }
 
     // שליפת מבנה האולם
-    const hall = await Hall.findById(event.hallId).lean()
+    const hall = await Hall.findById(event.hallId).lean();
 
     if (!hall) {
       return res.status(404).json({
-        message: 'Hall not found',
-      })
+        message: "Hall not found",
+      });
     }
 
-    const now = new Date()
+    const now = new Date();
 
-    // שליפת המושבים והנעילות הפעילות במקביל
+    // שליפת המושבים והשמירות הפעילות במקביל
     const [seats, activeHolds] = await Promise.all([
       Seat.find({ eventId: id }).lean(),
 
@@ -111,25 +139,25 @@ export const getEventAvailability = async (req, res, next) => {
         eventId: id,
         expiresAt: { $gt: now },
       }).lean(),
-    ])
+    ]);
 
-    // מיפוי נעילות לפי מזהה מושב
+    // מיפוי שמירות לפי מזהה מושב
     const holdBySeatId = new Map(
-      activeHolds.map(hold => [
+      activeHolds.map((hold) => [
         String(hold.seatId),
         hold,
       ])
-    )
+    );
 
-    // בניית נתוני זמינות המושבים
-    const availability = seats.map(seat => {
-      const hold = holdBySeatId.get(String(seat._id))
+    // בניית נתוני זמינות
+    const availability = seats.map((seat) => {
+      const hold = holdBySeatId.get(String(seat._id));
 
       const status = !seat.isActive
-        ? 'occupied'
+        ? "occupied"
         : hold
-          ? 'held'
-          : 'available'
+          ? "held"
+          : "available";
 
       return {
         seatId: String(seat._id),
@@ -137,145 +165,280 @@ export const getEventAvailability = async (req, res, next) => {
         rowNumber: seat.row,
         seatNumber: seat.seatNumber,
         seatType: seat.seatType,
-        isAccessible: seat.seatType === 'accessible',
+        isAccessible: seat.seatType === "accessible",
         status,
         holdId: hold ? String(hold._id) : null,
         holdExpiresAt: hold ? hold.expiresAt : null,
         heldByCustomerId: hold
           ? String(hold.customerId)
           : null,
-      }
-    })
+      };
+    });
 
     // התאמת מבנה האולם למפת הישיבה
-    const areas = hall.zones.map(zone => ({
+    const areas = hall.zones.map((zone) => ({
       name: zone.name,
 
-      rows: zone.rows.map(row => ({
+      rows: zone.rows.map((row) => ({
         rowNumber: row.rowNumber,
 
-        seats: row.seats.map(seat => ({
+        seats: row.seats.map((seat) => ({
           seatNumber: seat.seatNumber,
           seatType: seat.seatType,
-          isAccessible: seat.seatType === 'accessible',
+          isAccessible: seat.seatType === "accessible",
         })),
       })),
-    }))
+    }));
 
     return res.status(200).json({
       eventId: String(event._id),
       pricingTiers: event.pricingTiers || [],
       areas,
       seats: availability,
-    })
+    });
 
   } catch (error) {
-    return next(error)
+    return next(error);
   }
-}
+};
 
-// יצירת אירוע חדש במסד הנתונים
+// יצירת אירוע חדש כטיוטה לאחר בדיקת תקינות האזורים והמחירים
 export const createEvent = async (req, res, next) => {
   try {
+    // חיפוש האולם שבו יתקיים האירוע
     const hall = await Hall.findOne({
-      name: 'Main Hall',
-    })
+      name: "Main Hall",
+    });
 
     if (!hall) {
       return res.status(500).json({
-        message: 'Hall configuration not found',
-      })
+        message: "Hall configuration not found",
+      });
+    }
+
+    const pricingTiers = req.body.pricingTiers;
+
+    // בדיקה שנשלחו אזורי תמחור
+    if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
+      return res.status(400).json({
+        message: "Event must have at least one pricing tier",
+      });
+    }
+
+    // בדיקה שכל אזור מכיל מזהה תקין ומחיר חיובי
+    for (const tier of pricingTiers) {
+      if (
+        !tier.areaId ||
+        !mongoose.Types.ObjectId.isValid(tier.areaId) ||
+        !Number.isFinite(tier.price) ||
+        tier.price <= 0
+      ) {
+        return res.status(400).json({
+          message:
+            "Each pricing tier must have a valid areaId and a positive price",
+        });
+      }
+    }
+
+    // בדיקה שאין אזור שמופיע יותר מפעם אחת
+    const areaIds = pricingTiers.map((tier) => String(tier.areaId));
+
+    if (new Set(areaIds).size !== areaIds.length) {
+      return res.status(400).json({
+        message: "An area can only appear once in pricing tiers",
+      });
+    }
+
+    // בדיקה שכל האזורים קיימים במסד הנתונים
+    const existingAreas = await Area.find({
+      _id: { $in: areaIds },
+    }).select("_id");
+
+    if (existingAreas.length !== areaIds.length) {
+      return res.status(400).json({
+        message: "One or more areas do not exist",
+      });
     }
 
     const eventData = {
-      ...req.body,
+      title: req.body.title,
+      description: req.body.description,
+      image: req.body.image,
+      eventDate: req.body.eventDate,
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      status: req.body.status || "upcoming",
+      pricingTiers,
+      agenda: req.body.agenda || [],
       organizerId: req.user.userId,
       hallId: hall._id,
-    }
+      publicationStatus: "draft",
+    };
 
-    const newEvent = new Event(eventData)
+    const newEvent = new Event(eventData);
 
     const seats = buildEventSeats(
       hall,
       newEvent._id
-    )
+    );
 
     // יצירת האירוע והמושבים בטרנזקציה אחת
     await mongoose.connection.transaction(
-      async session => {
-        await newEvent.save({ session })
+      async (session) => {
+        await newEvent.save({ session });
 
         await Seat.insertMany(seats, {
           session,
-        })
+        });
       }
-    )
+    );
 
     return res.status(201).json({
-      message: 'Event created successfully',
+      message: "Event created successfully",
       event: newEvent,
       seatsCreated: seats.length,
-    })
-
+    });
   } catch (error) {
-    return next(error)
+    return next(error);
   }
-}
-
-// עדכון אירוע קיים לאחר בדיקת הרשאות
-export const updateEvent = async (req, res, next) => {
+};
+// פרסום אירוע קיים לאחר בדיקת הרשאות
+export const publishEvent = async (req, res, next) => {
   try {
-    const { id } = req.params
+    const { id } = req.params;
 
-    const event = await Event.findById(id)
+    // בדיקת תקינות מזהה האירוע
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
+    const event = await Event.findById(id);
 
     if (!event) {
       return res.status(404).json({
-        message: 'Event not found',
-      })
+        message: "Event not found",
+      });
     }
 
-    const isAdmin = req.user.role === 'admin'
-    const isOwner =
-      event.organizerId.toString() === req.user.userId
+    // רק מנהל או המארגן שיצר את האירוע רשאים לפרסם
+    const isAdmin = req.user.role === "admin";
+    const isOwner = event.organizerId.toString() === req.user.userId;
 
     if (!isAdmin && !isOwner) {
       return res.status(403).json({
-        message: 'You can only update your own events',
-      })
+        message: "You can only publish your own events",
+      });
+    }
+
+    event.publicationStatus = "published";
+    await event.save();
+
+    return res.status(200).json({
+      message: "Event published successfully",
+      event,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// עדכון אירוע לאחר בדיקת הרשאות ותקינות נתוני התמחור
+export const updateEvent = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const event = await Event.findById(id);
+
+    if (!event) {
+      return res.status(404).json({
+        message: "Event not found",
+      });
+    }
+
+    const isAdmin = req.user.role === "admin";
+    const isOwner = event.organizerId.toString() === req.user.userId;
+
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({
+        message: "You can only update your own events",
+      });
+    }
+
+    // בדיקת תקינות התמחור רק אם נשלח עדכון למחירים
+    if (req.body.pricingTiers !== undefined) {
+      const pricingTiers = req.body.pricingTiers;
+
+      if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
+        return res.status(400).json({
+          message: "Event must have at least one pricing tier",
+        });
+      }
+
+      for (const tier of pricingTiers) {
+        if (
+          !tier.areaId ||
+          !mongoose.Types.ObjectId.isValid(tier.areaId) ||
+          !Number.isFinite(tier.price) ||
+          tier.price <= 0
+        ) {
+          return res.status(400).json({
+            message:
+              "Each pricing tier must have a valid areaId and a positive price",
+          });
+        }
+      }
+
+      const areaIds = pricingTiers.map((tier) => String(tier.areaId));
+
+      if (new Set(areaIds).size !== areaIds.length) {
+        return res.status(400).json({
+          message: "An area can only appear once in pricing tiers",
+        });
+      }
+
+      const existingAreas = await Area.find({
+        _id: { $in: areaIds },
+      }).select("_id");
+
+      if (existingAreas.length !== areaIds.length) {
+        return res.status(400).json({
+          message: "One or more areas do not exist",
+        });
+      }
     }
 
     const allowedFields = [
-      'title',
-      'description',
-      'image',
-      'eventDate',
-      'startTime',
-      'endTime',
-      'status',
-      'pricingTiers',
-    ]
+      "title",
+      "description",
+      "image",
+      "eventDate",
+      "startTime",
+      "endTime",
+      "status",
+      "pricingTiers",
+    ];
 
-    const updateData = {}
+    const updateData = {};
 
-    allowedFields.forEach(field => {
+    allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        updateData[field] = req.body[field]
+        updateData[field] = req.body[field];
       }
-    })
+    });
 
     const updatedEvent = await Event.findByIdAndUpdate(
       id,
       { $set: updateData },
-      { new: true, runValidators: true },
-    )
+      { new: true, runValidators: true }
+    );
 
     return res.status(200).json({
-      message: 'Event updated successfully',
+      message: "Event updated successfully",
       event: updatedEvent,
-    })
-
+    });
   } catch (error) {
-    return next(error)
+    return next(error);
   }
-}
+};

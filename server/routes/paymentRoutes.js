@@ -5,6 +5,6 @@ import { completePurchase, createPurchase } from '../controllers/paymentControll
 const router = express.Router()
 
 router.post('/', verifyToken, createPurchase)
-router.post('/complete', completePurchase)
+router.post('/complete', verifyToken, completePurchase)
 
 export default router

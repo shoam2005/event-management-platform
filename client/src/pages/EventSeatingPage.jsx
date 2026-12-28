@@ -94,9 +94,17 @@ export default function EventSeatingPage() {
 
   // מחירים קיימים, אם הוגדרו באירוע
   // חילוץ אות האזור מתוך השם, למשל Zone A - Front Center
-  const getZoneCode = (name) =>
-    String(name || '').match(/\bZONE\s*([A-E])\b/i)?.[1]?.toUpperCase();
+  const getZoneCode = (name) => {
+    const normalizedName = String(name ?? '')
+      .trim()
+      .toUpperCase();
 
+    if (/^[A-E]$/.test(normalizedName)) {
+      return normalizedName;
+    }
+
+    return normalizedName.match(/\bZONE\s*([A-E])\b/)?.[1];
+  };
   // מיפוי מחירים לפי אות האזור
   const priceByZone = useMemo(() => {
     const map = new Map();
@@ -162,8 +170,7 @@ export default function EventSeatingPage() {
             rowNumber: seat.rowNumber,
             seatNumber: seat.seatNumber,
             isAccessible: seat.isAccessible,
-            price:
-              priceByZone.get(seat.zoneName.trim()) ?? null,
+            price: priceByZone.get(getZoneCode(seat.zoneName)) ?? null,
           },
         ];
       });

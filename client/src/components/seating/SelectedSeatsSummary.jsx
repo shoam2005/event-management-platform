@@ -8,13 +8,16 @@ export default function SelectedSeatsSummary({
   if (!selectedSeats.length) return null;
 
   const hasAllPrices = selectedSeats.every(
-    (seat) => seat.price != null
+    (seat) =>
+      Number.isFinite(seat.price) && seat.price >= 0
   );
 
-  const totalAmount = selectedSeats.reduce(
-    (sum, seat) => sum + (seat.price ?? 0),
-    0
-  );
+  const totalAmount = hasAllPrices
+    ? selectedSeats.reduce(
+      (sum, seat) => sum + seat.price,
+      0
+    )
+    : null;
 
   return (
     <aside
@@ -59,17 +62,23 @@ export default function SelectedSeatsSummary({
         ))}
       </ul>
 
-      {hasAllPrices && (
-        <div className={styles.total}>
-          <span>סה״כ</span>
-          <strong>₪{totalAmount}</strong>
-        </div>
-      )}
+      <div className={styles.total} aria-live="polite">
+        <span>סה"כ לתשלום:</span>
 
+        <strong>
+          {hasAllPrices
+            ? totalAmount.toLocaleString('he-IL', {
+              style: 'currency',
+              currency: 'ILS',
+            })
+            : 'מחיר לא זמין'}
+        </strong>
+      </div>
       <button
         type="button"
         className={styles.checkoutButton}
         onClick={onProceedToCheckout}
+        disabled={!hasAllPrices}
       >
         סיכום הזמנה ←
       </button>

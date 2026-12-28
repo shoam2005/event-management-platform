@@ -10,6 +10,8 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
+  /* דחיפת הכפתור לקצה התפריט (שמאל, בגלל RTL) */
+  margin-inline-start: auto;
 }
 
 .logout-button:hover {

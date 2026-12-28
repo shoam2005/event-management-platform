@@ -2,11 +2,14 @@ import express from "express";
 import {
     getEvents,
     getMyEvents,
+    getMyEventById,
     getEventById,
     createEvent,
     updateEvent,
-    publishEvent,
+    submitForApproval,
     getEventAvailability,
+    deleteDraftEvent,
+    requestEventDeletion,
 } from "../controllers/eventController.js";
 
 import { verifyToken } from "../middleware/authMiddleware.js";
@@ -15,30 +18,44 @@ import { checkRole } from "../middleware/roleMiddleware.js";
 // יצירת Router לניהול נתיבי האירועים
 const router = express.Router();
 
-// שליפת כל האירועים
+// שליפת כל האירועים שפורסמו (קטלוג ציבורי)
 router.get("/", getEvents);
 
-// שליפת האירועים של המארגן המחובר
+// שליפת האירועים של המפיק המחובר – פתוח גם למנהל, שנכנס ללוח המפיק
 router.get("/my-events", verifyToken, checkRole("admin", "organizer"), getMyEvents);
 
-// שליפת אירוע לפי מזהה
+// שליפת אירוע של המפיק המחובר בכל מצב (לעריכת טיוטה) – מפיק בלבד
+router.get("/my-events/:id", verifyToken, checkRole("organizer"), getMyEventById);
+
+// שליפת אירוע מפורסם לפי מזהה (ציבורי)
 router.get("/:id", getEventById);
 
 
 router.get("/:id/availability", getEventAvailability);
 
-// יצירת אירוע – רק מנהל או מפיק מחוברים יכולים ליצור אירוע
-router.post("/", verifyToken, checkRole("admin", "organizer"), createEvent);
+// יצירת אירוע – מפיק בלבד (המנהל מאשר אירועים ואינו יוצר אותם)
+router.post("/", verifyToken, checkRole("organizer"), createEvent);
 
-// פרסום אירוע – רק מנהל או מפיק מחובר
+// שליחת טיוטה לאישור המנהל – מפיק בלבד
 router.patch(
-    "/:id/publish",
+    "/:id/submit",
     verifyToken,
-    checkRole("admin", "organizer"),
-    publishEvent
+    checkRole("organizer"),
+    submitForApproval
 );
 
-// עדכון אירוע – רק מנהל או מפיק מחובר
-router.put("/:id", verifyToken, checkRole("admin", "organizer"), updateEvent);
+// עריכת טיוטה – מפיק בלבד (המנהל אינו עורך תוכן או תמחור)
+router.put("/:id", verifyToken, checkRole("organizer"), updateEvent);
+
+// מחיקת טיוטה של המפיק (בלי אישור מנהל) – מפיק בלבד
+router.delete("/:id", verifyToken, checkRole("organizer"), deleteDraftEvent);
+
+// בקשת מחיקה/ביטול עם סיבה לאירוע שממתין לאישור או שפורסם – מפיק בלבד
+router.post(
+    "/:id/deletion-request",
+    verifyToken,
+    checkRole("organizer"),
+    requestEventDeletion
+);
 
 export default router;

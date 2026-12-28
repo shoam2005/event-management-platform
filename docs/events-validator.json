@@ -1,0 +1,67 @@
+{
+  "collMod": "events",
+  "validationLevel": "moderate",
+  "validationAction": "error",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "required": ["title", "organizerId", "eventDate", "startTime", "endTime", "status"],
+      "properties": {
+        "title": { "bsonType": "string", "minLength": 1 },
+        "description": { "bsonType": "string" },
+        "image": { "bsonType": "string" },
+        "organizerId": { "bsonType": "objectId" },
+        "hallId": { "bsonType": "objectId" },
+        "eventDate": { "bsonType": "date" },
+        "startTime": { "bsonType": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "endTime": { "bsonType": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "status": { "enum": ["upcoming", "ongoing", "completed", "cancelled"] },
+        "publicationStatus": { "enum": ["draft", "pending", "published"] },
+        "rejectionReason": { "bsonType": "string", "maxLength": 500 },
+        "submittedAt": { "bsonType": "date" },
+        "deletionRequest": {
+          "bsonType": "object",
+          "required": ["status", "reason", "requestedAt"],
+          "properties": {
+            "status": { "enum": ["pending", "approved", "rejected"] },
+            "reason": { "bsonType": "string", "minLength": 1, "maxLength": 500 },
+            "requestedAt": { "bsonType": "date" },
+            "adminResponse": { "bsonType": "string", "maxLength": 500 },
+            "respondedAt": { "bsonType": "date" }
+          }
+        },
+        "cancellationReason": { "bsonType": "string", "maxLength": 500 },
+        "cancelledAt": { "bsonType": "date" },
+        "salesLockVersion": { "bsonType": ["int", "long", "double"] },
+        "pricingTiers": {
+          "bsonType": "array",
+          "items": {
+            "bsonType": "object",
+            "required": ["areaId", "price"],
+            "properties": {
+              "areaId": { "bsonType": "objectId" },
+              "price": {
+                "bsonType": ["int", "long", "double", "decimal"],
+                "minimum": 0,
+                "exclusiveMinimum": true
+              }
+            }
+          }
+        },
+        "agenda": {
+          "bsonType": "array",
+          "items": {
+            "bsonType": "object",
+            "required": ["title"],
+            "properties": {
+              "title": { "bsonType": "string" },
+              "description": { "bsonType": "string" }
+            }
+          }
+        },
+        "createdAt": { "bsonType": "date" },
+        "updatedAt": { "bsonType": "date" }
+      }
+    }
+  }
+}

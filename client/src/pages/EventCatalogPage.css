@@ -270,3 +270,21 @@
         max-height: 240px;
     }
 }
+
+/* תגית מצב מכירה על כרטיס אירוע */
+.catalog-sales-badge {
+    align-self: flex-start;
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+}
+
+.catalog-sales-badge.paused {
+    background: #fff4e0;
+    color: #9a5b00;
+}

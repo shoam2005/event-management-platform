@@ -222,3 +222,34 @@
         padding: 24px 5px;
     }
 }
+/* הודעה כשהאירוע אינו פתוח למכירה */
+.sales-notice {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 28px;
+    padding: 15px 20px;
+    border-radius: 12px;
+    border-right: 4px solid var(--color-text-muted);
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+}
+
+.sales-notice strong {
+    color: var(--color-text-dark);
+    font-size: 17px;
+}
+
+.sales-notice.paused {
+    border-right-color: #e0a325;
+    background: #fff8ec;
+}
+
+.sales-notice.cancelled {
+    border-right-color: var(--color-error);
+    background: #fdf3f3;
+}
+
+.sales-notice.cancelled strong {
+    color: var(--color-error);
+}

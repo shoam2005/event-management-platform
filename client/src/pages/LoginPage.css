@@ -102,6 +102,18 @@
     font-size: 14px;
 }
 
+/* הודעת הצלחה (אחרי הרשמה). הסלקטור גובר על .login-card > p */
+.login-card > .login-success {
+    margin: 0 0 18px;
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: #e8f5ec;
+    color: #287344;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+}
+
 /* קישור להרשמה */
 .login-register-link {
     margin: 25px 0 0 !important;

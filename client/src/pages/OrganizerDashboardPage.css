@@ -99,6 +99,112 @@
     color: #8c528f;
 }
 
+.event-status.pending {
+    background: #fff4e0;
+    color: #9a5b00;
+}
+
+.event-status.ended {
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+}
+
+/* הסבר בתוך שורת הכפתורים תופס שורה מלאה */
+.event-actions .event-info-note {
+    flex-basis: 100%;
+}
+
+.event-status.cancelled {
+    background: #fdecec;
+    color: var(--color-error);
+}
+
+/* סיבת דחייה מהמנהל */
+.event-rejection {
+    padding: 14px 16px;
+    border-right: 4px solid var(--color-error);
+    border-radius: 9px;
+    background: #fdf3f3;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+}
+
+.event-rejection p {
+    margin: 6px 0;
+    color: var(--color-text-dark);
+    white-space: pre-wrap;
+}
+
+.event-rejection span {
+    color: var(--color-text-muted);
+}
+
+/* הסבר על כנס שממתין לאישור */
+.event-info-note {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: #fff8ec;
+    color: #8a5a10;
+    font-size: 14px;
+}
+
+/* כפתורי עריכה ושליחה לאישור */
+.event-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.event-actions .publish-event-button {
+    flex: 1;
+    width: auto;
+    margin-top: 0;
+}
+
+.edit-event-button {
+    flex: 1;
+    padding: 12px 20px;
+    border: 1px solid var(--color-primary-button);
+    border-radius: 9px;
+    background: var(--color-background);
+    color: var(--color-primary-button);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    transition: background 0.2s ease;
+}
+
+.edit-event-button:hover {
+    background: var(--color-surface-hover);
+}
+
+/* הודעה על כרטיס בודד */
+.card-message {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.card-message.success {
+    color: #287344;
+}
+
+.card-message.error {
+    color: var(--color-error);
+}
+
+/* הודעת הצלחה בראש העמוד (אחרי עריכה) */
+.dashboard-success {
+    margin: 0 0 20px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: #e8f5ec;
+    color: #287344;
+    font-weight: 600;
+}
+
 /* פרטי האירוע */
 .event-details {
     display: flex;
@@ -157,6 +263,96 @@
     background: #b99ab1;
     cursor: not-allowed;
     transform: none;
+}
+
+/* כפתור מחיקה / בקשת ביטול */
+.delete-event-button {
+    flex: 1;
+    padding: 12px 20px;
+    border: 1px solid var(--color-error);
+    border-radius: 9px;
+    background: var(--color-background);
+    color: var(--color-error);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.delete-event-button:hover:not(:disabled) {
+    background: #fdecec;
+}
+
+.delete-event-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.delete-event-button:focus-visible,
+.edit-event-button:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+}
+
+/* מצב מכירה */
+.sales-badge {
+    align-self: flex-start;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+}
+
+.sales-badge.open {
+    background: #e8f5ec;
+    color: #287344;
+}
+
+.sales-badge.paused {
+    background: #fff4e0;
+    color: #9a5b00;
+}
+
+/* בקשת ביטול: ממתינה / נדחתה, וכנס שבוטל */
+.event-request-box,
+.event-cancelled-box {
+    padding: 14px 16px;
+    border-radius: 9px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.event-request-box p,
+.event-cancelled-box p {
+    margin: 6px 0;
+    color: var(--color-text-dark);
+    white-space: pre-wrap;
+}
+
+.event-request-box span,
+.event-cancelled-box span {
+    color: var(--color-text-muted);
+}
+
+.event-request-box.pending {
+    border-right: 4px solid #e0a325;
+    background: #fff8ec;
+    color: #8a5a10;
+}
+
+.event-request-box.rejected {
+    border-right: 4px solid var(--color-text-muted);
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+}
+
+.event-cancelled-box {
+    border-right: 4px solid var(--color-error);
+    background: #fdf3f3;
+    color: var(--color-error);
 }
 
 /* התאמה למסכים קטנים */

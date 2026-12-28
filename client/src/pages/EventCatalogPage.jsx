@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "./EventCatalogPage.css";
 
+// תגית על כרטיס בקטלוג כשהמכירה אינה פתוחה (salesStatus מחושב בשרת)
+const SALES_BADGES = {
+    paused: "המכירה מושהית",
+    closed: "המכירה הסתיימה",
+};
+
 export default function EventCatalogPage() {
     // שמירת רשימת האירועים ומצבי העמוד
     const [events, setEvents] = useState([]);
@@ -99,6 +105,14 @@ export default function EventCatalogPage() {
                                 </div>
 
                                 <div className="event-card-content">
+                                    {SALES_BADGES[event.salesStatus] && (
+                                        <span
+                                            className={`catalog-sales-badge ${event.salesStatus}`}
+                                        >
+                                            {SALES_BADGES[event.salesStatus]}
+                                        </span>
+                                    )}
+
                                     <h3>{event.title}</h3>
 
                                     <p className="event-description">

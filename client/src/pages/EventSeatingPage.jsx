@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import SeatingMap, {
   buildSeatKey,
 } from '../components/seatingMap/SeatingMap.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx';
 import { fetchEventAvailability } from '../services/api.js';
@@ -14,6 +15,7 @@ export default function EventSeatingPage() {
     routeEventId || import.meta.env.VITE_DEV_EVENT_ID || '';
 
   const navigate = useNavigate();
+  const { token, isAuthLoading, logout } = useAuth();
 
   const [areas, setAreas] = useState([]);
   const [availabilitySeats, setAvailabilitySeats] = useState([]);
@@ -27,6 +29,8 @@ export default function EventSeatingPage() {
 
   // טעינת מבנה האולם וזמינות המושבים
   const loadAvailability = useCallback(async () => {
+    if (isAuthLoading || !token) return;
+
     if (!eventId) {
       setError('חסר מזהה אירוע');
       setIsLoading(false);
@@ -36,26 +40,40 @@ export default function EventSeatingPage() {
     setError(null);
 
     try {
-      const data = await fetchEventAvailability(eventId);
-      console.log('מחירי האזורים שהתקבלו מהשרת:', data.pricingTiers);
+      const data = await fetchEventAvailability(
+        eventId,
+        token
+      );
+
       setAreas(data.areas || []);
       setAvailabilitySeats(data.seats || []);
       setPricingTiers(data.pricingTiers || []);
 
     } catch (err) {
-      setError(err.message || 'שגיאה בטעינת מפת הישיבה');
+      if (err.status === 401) {
+        logout();
+        return;
+      }
+
+      setError(
+        err.message || 'שגיאה בטעינת מפת הישיבה'
+      );
 
     } finally {
       setIsLoading(false);
     }
-  }, [eventId]);
+
+  }, [eventId, token, isAuthLoading, logout]);
 
   // טעינה ראשונית ואיפוס הבחירה במעבר לאירוע אחר
   useEffect(() => {
+    if (isAuthLoading || !token) return;
+
     setSelectedSeats([]);
     setIsLoading(true);
     loadAvailability();
-  }, [loadAvailability]);
+
+  }, [loadAvailability, isAuthLoading, token]);
 
   // מיפוי נתוני המושבים לפי מפתח ייחודי
   const seatMetaByKey = useMemo(() => {

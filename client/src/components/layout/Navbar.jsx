@@ -1,0 +1,184 @@
+
+import { useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  Ticket,
+  Menu,
+  X,
+  LogOut,
+  UserRound,
+} from 'lucide-react';
+
+import { useAuth } from '../../context/AuthContext.jsx';
+import styles from './Navbar.module.css';
+
+export default function Navbar() {
+  const {
+    user,
+    isAuthenticated,
+    isAuthLoading,
+    logout,
+  } = useAuth();
+
+  const location = useLocation();
+  const [openLocation, setOpenLocation] = useState(null);
+
+  const isMenuOpen = openLocation === location.key;
+
+  const closeMenu = () => setOpenLocation(null);
+
+  const toggleMenu = () => {
+    setOpenLocation(isMenuOpen ? null : location.key);
+  };
+
+  const handleLogout = () => {
+    logout();
+    closeMenu();
+  };
+
+  const getLinkClass = ({ isActive }) =>
+    `${styles.navLink} ${isActive ? styles.active : ''}`;
+
+  return (
+    <header className={styles.header}>
+      <div className={styles.container}>
+
+        {/* לוגו */}
+        <Link
+          to="/"
+          className={styles.logo}
+          onClick={closeMenu}
+          aria-label="במה - דף הבית"
+        >
+          <span className={styles.logoIcon}>
+            <Ticket size={27} aria-hidden="true" />
+          </span>
+
+          <span className={styles.logoText}>
+            <strong>במה.</strong>
+            <small>כנסים ואירועים</small>
+          </span>
+        </Link>
+
+        {/* כפתור תפריט למובייל */}
+        <button
+          type="button"
+          className={styles.menuToggle}
+          onClick={toggleMenu}
+          aria-label={isMenuOpen ? 'סגירת תפריט' : 'פתיחת תפריט'}
+          aria-expanded={isMenuOpen}
+          aria-controls="main-navigation"
+        >
+          {isMenuOpen ? <X size={25} /> : <Menu size={25} />}
+        </button>
+
+        <div
+          id="main-navigation"
+          className={`${styles.navigation} ${
+            isMenuOpen ? styles.navigationOpen : ''
+          }`}
+        >
+          {/* קישורי ניווט */}
+          <nav className={styles.navLinks} aria-label="ניווט ראשי">
+
+            <NavLink
+              to="/"
+              end
+              className={getLinkClass}
+              onClick={closeMenu}
+            >
+              דף הבית
+            </NavLink>
+
+            <NavLink
+              to="/events"
+              className={getLinkClass}
+              onClick={closeMenu}
+            >
+              כנסים ואירועים
+            </NavLink>
+
+            {isAuthenticated && (
+              <NavLink
+                to="/my-tickets"
+                className={getLinkClass}
+                onClick={closeMenu}
+              >
+                הכרטיסים שלי
+              </NavLink>
+            )}
+
+            {isAuthenticated && user?.role === 'admin' && (
+              <NavLink
+                to="/admin/halls"
+                className={getLinkClass}
+                onClick={closeMenu}
+              >
+                ניהול אולמות
+              </NavLink>
+            )}
+
+            {isAuthenticated &&
+              ['admin', 'organizer'].includes(user?.role) && (
+                <NavLink
+                  to="/organizer"
+                  className={getLinkClass}
+                  onClick={closeMenu}
+                >
+                  לוח הבקרה
+                </NavLink>
+              )}
+
+          </nav>
+
+          {/* אזור התחברות ומשתמש */}
+          <div className={styles.authActions}>
+
+            {isAuthLoading ? (
+              <span className={styles.loading}>
+                טוען...
+              </span>
+            ) : !isAuthenticated ? (
+              <>
+                <Link
+                  to="/login"
+                  state={location.state}
+                  className={styles.loginButton}
+                  onClick={closeMenu}
+                >
+                  התחברות
+                </Link>
+
+                <Link
+                  to="/register"
+                  state={location.state}
+                  className={styles.registerButton}
+                  onClick={closeMenu}
+                >
+                  הרשמה
+                </Link>
+              </>
+            ) : (
+              <>
+                <span className={styles.userGreeting}>
+                  <UserRound size={18} aria-hidden="true" />
+                  שלום, {user?.firstName || 'אורח'}
+                </span>
+
+                <button
+                  type="button"
+                  className={styles.logoutButton}
+                  onClick={handleLogout}
+                >
+                  <LogOut size={17} aria-hidden="true" />
+                  התנתקות
+                </button>
+              </>
+            )}
+
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

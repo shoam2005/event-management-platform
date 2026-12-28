@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { apiRequest } from '../services/api.js'
 import './RegisterPage.css'
 
@@ -18,6 +18,8 @@ export default function RegisterPage() {
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     const navigate = useNavigate()
+    const location = useLocation()
+    const from = location.state?.from
 
     // עדכון השדה שהמשתמש שינה
     const handleChange = (event) => {
@@ -41,7 +43,10 @@ export default function RegisterPage() {
                 body: formData,
             })
 
-            navigate('/login')
+            navigate('/login', {
+                state: { from },
+                replace: true,
+            })
         } catch (err) {
             setError(err.message || 'ההרשמה נכשלה')
         } finally {
@@ -115,7 +120,10 @@ export default function RegisterPage() {
                 </form>
 
                 <p className="register-login-link">
-                    כבר יש לך חשבון? <Link to="/login">להתחברות</Link>
+                    כבר יש לך חשבון?{' '}
+                    <Link to="/login" state={{ from }}>
+                        להתחברות
+                    </Link>
                 </p>
             </div>
         </section>

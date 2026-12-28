@@ -22,11 +22,15 @@ router.get("/", getEvents);
 router.get("/my-events", verifyToken, checkRole("admin", "organizer"), getMyEvents);
 
 // שליפת אירוע לפי מזהה
-router.get("/:id", getEventById);
+// שליפת פרטי אירוע למשתמש מחובר בלבד
+router.get("/:id", verifyToken, getEventById);
 
-
-router.get("/:id/availability", getEventAvailability);
-
+// שליפת זמינות מושבים למשתמש מחובר בלבד
+router.get(
+  "/:id/availability",
+  verifyToken,
+  getEventAvailability
+);
 // יצירת אירוע – רק מנהל או מפיק מחוברים יכולים ליצור אירוע
 router.post("/", verifyToken, checkRole("admin", "organizer"), createEvent);
 

@@ -1,11 +1,14 @@
 :root {
+  --font-family: 'Rubik', sans-serif;
+
   /* צבעי מותג */
   --color-primary: #a04483;
   --color-primary-button: #922d78;
   --color-primary-dark: #71215e;
 
   /* צבעי רקע */
-  --color-background: #ffffff;
+  --color-background: #ebd4e2;
+  --color-surface: #ffffff;
   --color-surface-hover: #faf6fb;
   --color-background-pink: #f8eaf3;
   --color-background-purple: #f5f0ff;

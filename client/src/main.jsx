@@ -1,9 +1,18 @@
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { AuthProvider } from './context/AuthContext.jsx';
+import { AuthProvider } from './context/AuthContext.jsx'
 import App from './App.jsx'
-import '../src/pages/variables.css'
+
+// Rubik Font
+import '@fontsource/rubik/400.css'
+import '@fontsource/rubik/500.css'
+import '@fontsource/rubik/600.css'
+import '@fontsource/rubik/700.css'
+
+// Global Styles
+import './pages/variables.css'
 import './index.css'
 
 createRoot(document.getElementById('root')).render(
@@ -15,7 +24,3 @@ createRoot(document.getElementById('root')).render(
     </AuthProvider>
   </StrictMode>,
 )
-
-
-
- 

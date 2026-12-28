@@ -5,7 +5,7 @@
     margin: 0 auto;
     padding: 20px 10px 50px;
     color: var(--color-text);
-    font-family: 'Heebo', sans-serif;
+    font-family: var(--font-family);
 }
 
 /* תמונת האירוע */

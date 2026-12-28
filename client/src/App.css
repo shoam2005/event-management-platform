@@ -1,11 +1,12 @@
 /* עיצוב כפתור ההתנתקות */
+
 .logout-button {
   padding: 8px 18px;
   border: 1px solid #a04483;
   border-radius: 20px;
   background-color: #fff7fb;
   color: #922d78;
-  font-family: 'Heebo', sans-serif;
+  font-family: var(--font-family);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;

@@ -1,0 +1,16 @@
+.home-page {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    max-width: 1280px;
+    margin: 12px auto 40px;
+    direction: rtl;
+    font-family: var(--font-family);
+}
+
+@media (max-width: 760px) {
+    .home-page {
+        gap: 36px;
+        margin: 0 auto 24px;
+    }
+}

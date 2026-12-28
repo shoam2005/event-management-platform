@@ -1,135 +1,225 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import "./EventCatalogPage.css";
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Search,
+  CalendarDays,
+  X,
+} from 'lucide-react';
+
+import { fetchEvents } from '../services/api.js';
+import EventCard from '../components/events/EventCard.jsx';
+
+import './EventCatalogPage.css';
 
 export default function EventCatalogPage() {
-    // שמירת רשימת האירועים ומצבי העמוד
-    const [events, setEvents] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [selectedDate, setSelectedDate] = useState("");
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-    // שליפת האירועים מהשרת
-    useEffect(() => {
-        const fetchEvents = async () => {
-            try {
-                const response = await fetch("http://localhost:3000/api/events");
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedDate, setSelectedDate] = useState('');
 
-                if (!response.ok) {
-                    throw new Error("Failed to fetch events");
-                }
+  useEffect(() => {
+    let active = true;
 
-                const data = await response.json();
-                setEvents(data.events);
-            } catch (error) {
-                setError(error.message);
-            } finally {
-                setLoading(false);
-            }
-        };
+    const loadEvents = async () => {
+      try {
+        const data = await fetchEvents();
 
-        fetchEvents();
-    }, []);
-
-    if (loading) {
-        return <p className="catalog-message">טוען אירועים...</p>;
-    }
-
-    if (error) {
-        return <p className="catalog-message">שגיאה בטעינת האירועים: {error}</p>;
-    }
-
-    // סינון האירועים לפי התאריך שנבחר
-    const filteredEvents = events.filter((event) => {
-        if (!selectedDate) {
-            return true;
+        if (active) {
+          setEvents(
+            Array.isArray(data.events)
+              ? data.events
+              : []
+          );
         }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.message || 'שגיאה בטעינת האירועים'
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
 
-        return event.eventDate.slice(0, 10) === selectedDate;
+    loadEvents();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredEvents = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+
+    return events.filter((event) => {
+      const matchesSearch =
+        !query ||
+        String(event.title ?? '')
+          .toLowerCase()
+          .includes(query) ||
+        String(event.description ?? '')
+          .toLowerCase()
+          .includes(query);
+
+      const matchesDate =
+        !selectedDate ||
+        String(event.eventDate ?? '').slice(0, 10) ===
+          selectedDate;
+
+      return matchesSearch && matchesDate;
     });
+  }, [events, searchTerm, selectedDate]);
 
-    return (
-        <div className="catalog-page">
-            <header className="catalog-header">
-                <div>
-                    <h1 className="catalog-title">קטלוג אירועים</h1>
-                    <p className="catalog-subtitle">
-                        כל האירועים והכנסים במקום אחד
-                    </p>
-                </div>
+  const hasFilters = Boolean(searchTerm || selectedDate);
 
-                <div className="date-filter">
-                    <label htmlFor="event-date">חיפוש לפי תאריך</label>
-                    <input
-                        id="event-date"
-                        type="date"
-                        value={selectedDate}
-                        onChange={(e) => setSelectedDate(e.target.value)}
-                    />
-                </div>
-            </header>
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSelectedDate('');
+  };
 
-            <section className="events-section">
-                <div className="section-heading">
-                    <h2>אירועים קרובים</h2>
-                    <span>{filteredEvents.length} אירועים</span>
-                </div>
+  return (
+    <div className="catalog-page">
 
-                {events.length === 0 ? (
-                    <p className="catalog-message">כרגע אין אירועים להצגה.</p>
-                ) : filteredEvents.length === 0 ? (
-                    <p className="catalog-message">
-                        לא נמצאו אירועים בתאריך שבחרת.
-                    </p>
-                ) : (
-                    <div className="events-grid">
-                        {filteredEvents.map((event) => (
-                            <article className="event-card" key={event._id}>
-                                <div className="event-card-image">
-                                    {event.image ? (
-                                        <img
-                                            src={event.image}
-                                            alt={event.title}
-                                        />
-                                    ) : (
-                                        <div className="event-image-placeholder">
-                                            תמונת האירוע
-                                        </div>
-                                    )}
-                                </div>
+      {/* כותרת הקטלוג */}
+      <section className="catalog-header">
 
-                                <div className="event-card-content">
-                                    <h3>{event.title}</h3>
+        <span className="catalog-eyebrow">
+          החוויה הבאה שלכם מחכה לכם
+        </span>
 
-                                    <p className="event-description">
-                                        {event.description}
-                                    </p>
+        <h1>כנסים ואירועים</h1>
 
-                                    <div className="event-card-info">
-                                        <p>
-                                            <span>תאריך</span>
-                                            {new Date(event.eventDate).toLocaleDateString("he-IL")}
-                                        </p>
+        <p>
+          גלו את כל הכנסים, ההרצאות והאירועים הקרובים
+          ובחרו את החוויה שמתאימה לכם.
+        </p>
 
-                                        <p>
-                                            <span>שעות</span>
-                                            {event.startTime} - {event.endTime}
-                                        </p>
-                                    </div>
+      </section>
 
-                                    <Link
-                                        className="event-link"
-                                        to={`/events/${event._id}`}
-                                    >
-                                        לפרטים נוספים
-                                        <span>←</span>
-                                    </Link>
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                )}
-            </section>
+      {/* חיפוש וסינון */}
+      <section
+        className="catalog-filters"
+        aria-label="חיפוש וסינון אירועים"
+      >
+
+        <div className="catalog-filter search-filter">
+
+          <label htmlFor="event-search">
+            חיפוש אירועים
+          </label>
+
+          <div className="catalog-input-wrapper">
+
+            <Search size={20} aria-hidden="true" />
+
+            <input
+              id="event-search"
+              type="search"
+              placeholder="חפשו כנס, הרצאה או אירוע..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+
+          </div>
         </div>
-    );
+
+        <div className="catalog-filter">
+
+          <label htmlFor="event-date">
+            סינון לפי תאריך
+          </label>
+
+          <input
+            id="event-date"
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+          />
+
+        </div>
+
+        {hasFilters && (
+          <button
+            type="button"
+            className="clear-filters"
+            onClick={clearFilters}
+          >
+            <X size={17} aria-hidden="true" />
+            ניקוי סינון
+          </button>
+        )}
+
+      </section>
+
+      {/* תוצאות */}
+      <section className="catalog-results">
+
+        <div className="catalog-results-header">
+
+          <h2>
+            {hasFilters ? 'תוצאות החיפוש' : 'כל האירועים'}
+          </h2>
+
+          {!loading && !error && (
+            <span aria-live="polite">
+              {filteredEvents.length} אירועים
+            </span>
+          )}
+
+        </div>
+
+        {loading ? (
+          <div className="catalog-status" role="status">
+            טוען אירועים...
+          </div>
+        ) : error ? (
+          <div className="catalog-status catalog-error" role="alert">
+            {error}
+          </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="catalog-empty">
+
+            <CalendarDays size={48} aria-hidden="true" />
+
+            <h3>לא נמצאו אירועים</h3>
+
+            <p>
+              {hasFilters
+                ? 'נסו לשנות את החיפוש או לבחור תאריך אחר.'
+                : 'אירועים חדשים יופיעו כאן בקרוב.'}
+            </p>
+
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="catalog-reset-button"
+              >
+                הצגת כל האירועים
+              </button>
+            )}
+
+          </div>
+        ) : (
+          <div className="catalog-events-grid">
+
+            {filteredEvents.map((event) => (
+              <EventCard
+                key={event._id}
+                event={event}
+              />
+            ))}
+
+          </div>
+        )}
+
+      </section>
+
+    </div>
+  );
 }

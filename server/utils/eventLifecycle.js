@@ -225,6 +225,25 @@ export async function lockEventForSales(eventId, session, now = new Date()) {
   return event
 }
 
+// תנאי מונגו לאירוע שהמשתמש המחובר רשאי לצפות בו:
+// מנהל – כל אירוע; מפיק – אירוע שפורסם או אירוע שלו; לקוח – אירוע שפורסם.
+// הבדיקה נעשית בשאילתה ולא על המסמך שנטען: Mongoose ממלא באירוע ישן
+// ללא השדה את ברירת המחדל "draft", ובדיקה בזיכרון הייתה מסתירה אותו.
+// מקור אחד לפרטי האירוע ולשני נתיבי זמינות המושבים
+export function buildViewableEventFilter(id, user) {
+  if (user?.role === 'admin') {
+    return { _id: id }
+  }
+
+  const allowed = [...PUBLISHED_FILTER.$or]
+
+  if (user?.role === 'organizer') {
+    allowed.push({ organizerId: user.userId })
+  }
+
+  return { _id: id, $or: allowed }
+}
+
 // תנאי מונגו לאירוע שממתין לאישור או פורסם (כולל אירוע ישן ללא השדה)
 export const PUBLISHED_OR_PENDING_FILTER = {
   $or: [

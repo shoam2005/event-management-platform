@@ -6,7 +6,9 @@ import SeatingMap, {
 import { useAuth } from '../context/AuthContext.jsx';
 
 import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx';
+import SalesNotice from '../components/events/SalesNotice.jsx';
 import { fetchEventAvailability } from '../services/api.js';
+import { getSalesNotice } from '../utils/eventStatus.js';
 
 export default function EventSeatingPage() {
   const { eventId: routeEventId } = useParams();
@@ -20,6 +22,10 @@ export default function EventSeatingPage() {
   const [areas, setAreas] = useState([]);
   const [availabilitySeats, setAvailabilitySeats] = useState([]);
   const [pricingTiers, setPricingTiers] = useState([]);
+
+  // מצב המכירה ומצב הפרסום מהשרת (salesStatus מחושב בשעון ישראל)
+  const [salesStatus, setSalesStatus] = useState(null);
+  const [publicationStatus, setPublicationStatus] = useState(null);
 
   // המושבים שהמשתמש בחר — בצד הלקוח בלבד
   const [selectedSeats, setSelectedSeats] = useState([]);
@@ -48,6 +54,8 @@ export default function EventSeatingPage() {
       setAreas(data.areas || []);
       setAvailabilitySeats(data.seats || []);
       setPricingTiers(data.pricingTiers || []);
+      setSalesStatus(data.salesStatus || null);
+      setPublicationStatus(data.publicationStatus || null);
 
     } catch (err) {
       if (err.status === 401) {
@@ -148,10 +156,20 @@ export default function EventSeatingPage() {
     return map;
   }, [pricingTiers]);
 
+  // בחירת מושבים ומעבר לסיכום ההזמנה – רק כשהאירוע פתוח למכירה.
+  // השרת חוסם בנפרד גם יצירת שריון לאירוע שאינו פתוח (requireEventOpenForSales)
+  const isOpenForSales = salesStatus === 'open';
+  const salesNotice = getSalesNotice(salesStatus, publicationStatus);
+
+  // במכירה מושהית ובתצוגה מקדימה המפה מוצגת לצפייה בלבד.
+  // באירוע שבוטל או שהמכירה שלו הסתיימה – מוצגת רק ההודעה
+  const showMap =
+    !salesNotice || salesNotice.kind === 'paused' || salesNotice.kind === 'unpublished';
+
   // בחירה או ביטול בחירה של מושב
   const handleToggleSeat = useCallback(
     (seat) => {
-      if (!seat.seatId) return;
+      if (!isOpenForSales || !seat.seatId) return;
 
       const key = buildSeatKey(
         seat.zoneName,
@@ -193,7 +211,7 @@ export default function EventSeatingPage() {
         ];
       });
     },
-    [priceByZone, seatMetaByKey]
+    [isOpenForSales, priceByZone, seatMetaByKey]
   );
 
   // הסרת מושב מתוך סל הבחירה
@@ -205,7 +223,7 @@ export default function EventSeatingPage() {
 
   // העברת המושבים הנבחרים לסיכום ההזמנה
   const handleProceedToCheckout = () => {
-    if (!selectedSeats.length) return;
+    if (!isOpenForSales || !selectedSeats.length) return;
 
     navigate(`/events/${eventId}/checkout`, {
       state: {
@@ -218,23 +236,36 @@ export default function EventSeatingPage() {
   return (
     <section style={{ paddingBottom: 180 }}>
 
-      <SeatingMap
-        areas={areas}
-        priceByZone={priceByZone}
-        occupiedSeats={occupiedSeats}
-        heldSeats={heldSeats}
-        selectedSeats={selectedSeats}
-        seatMetaByKey={seatMetaByKey}
-        onToggleSeat={handleToggleSeat}
-        isLoading={isLoading}
-        error={error}
-      />
+      {/* הודעה כשהאירוע אינו פתוח למכירה (מושהה, בוטל, הסתיים או טרם פורסם) */}
+      {!isLoading && !error && (
+        <SalesNotice
+          salesStatus={salesStatus}
+          publicationStatus={publicationStatus}
+        />
+      )}
 
-      <SelectedSeatsSummary
-        selectedSeats={selectedSeats}
-        onRemoveSeat={handleRemoveSeat}
-        onProceedToCheckout={handleProceedToCheckout}
-      />
+      {(isLoading || error || showMap) && (
+        <SeatingMap
+          areas={areas}
+          priceByZone={priceByZone}
+          occupiedSeats={occupiedSeats}
+          heldSeats={heldSeats}
+          selectedSeats={selectedSeats}
+          seatMetaByKey={seatMetaByKey}
+          onToggleSeat={handleToggleSeat}
+          isLoading={isLoading}
+          error={error}
+        />
+      )}
+
+      {/* סיכום הבחירה והמעבר לסיכום ההזמנה – רק כשהאירוע פתוח למכירה */}
+      {isOpenForSales && (
+        <SelectedSeatsSummary
+          selectedSeats={selectedSeats}
+          onRemoveSeat={handleRemoveSeat}
+          onProceedToCheckout={handleProceedToCheckout}
+        />
+      )}
 
     </section>
   );

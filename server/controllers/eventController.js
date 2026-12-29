@@ -17,6 +17,8 @@ import {
   deleteEventWithSeats,
   PUBLISHED_OR_PENDING_FILTER,
   SALES_FIELDS,
+  getSalesStatus,
+  buildViewableEventFilter,
 } from "../utils/eventLifecycle.js";
 
 // יצירת מושבים עבור כנס חדש לפי מבנה האולם
@@ -254,23 +256,8 @@ async function explainOrganizerFailure(id, userId, action) {
 // השדות שהקטלוג ודף הבית מציגים, ובנוסף השדות שנדרשים לחישוב salesStatus
 const CATALOG_FIELDS = `_id title description image eventDate startTime endTime ${SALES_FIELDS}`;
 
-// תנאי מונגו לאירוע שהמשתמש המחובר רשאי לצפות בו:
-// מנהל – כל אירוע; מפיק – אירוע שפורסם או אירוע שלו; לקוח – אירוע שפורסם.
-// הבדיקה נעשית בשאילתה ולא על המסמך שנטען: Mongoose ממלא באירוע ישן
-// ללא השדה את ברירת המחדל "draft", ובדיקה בזיכרון הייתה מסתירה אותו
-function buildViewableEventFilter(id, user) {
-  if (user?.role === "admin") {
-    return { _id: id };
-  }
-
-  const allowed = [...PUBLISHED_FILTER.$or];
-
-  if (user?.role === "organizer") {
-    allowed.push({ organizerId: user.userId });
-  }
-
-  return { _id: id, $or: allowed };
-}
+// כללי הצפייה (buildViewableEventFilter) נמצאים ב-utils/eventLifecycle.js,
+// כדי ששני נתיבי זמינות המושבים ישתמשו באותו מקור
 
 // שליפת אירועים שפורסמו עבור הקטלוג הציבורי ודף הבית.
 // טיוטות ואירועים שממתינים לאישור לא מוצגים. אירועים של היום (לפי
@@ -391,9 +378,12 @@ export const getEventAvailability = async (req, res, next) => {
 
     // שליפת האירוע, כולל מזהה האולם ופרטי אזורי התמחור
     // (רק אם המשתמש רשאי לצפות באירוע – אותם כללים כמו בפרטי האירוע)
+    // כולל השדות לחישוב מצב המכירה. lean: אירוע ישן ללא publicationStatus
+    // נשאר בלי השדה ונחשב "פורסם" (בלי ברירת המחדל draft של Mongoose)
     const event = await Event.findOne(buildViewableEventFilter(id, req.user))
-      .select("hallId pricingTiers")
-      .populate("pricingTiers.areaId", "name capacity");
+      .select(`hallId pricingTiers ${SALES_FIELDS}`)
+      .populate("pricingTiers.areaId", "name capacity")
+      .lean();
 
     if (!event) {
       return res.status(404).json({
@@ -430,9 +420,16 @@ export const getEventAvailability = async (req, res, next) => {
       ])
     );
 
-    // בניית נתוני זמינות
+    const currentUserId = String(req.user.userId);
+
+    // בניית נתוני זמינות.
+    // פרטי שריון (מזהה השריון, מועד התפוגה ומזהה הלקוח) מוחזרים רק על
+    // שריון של המשתמש המחובר עצמו. על שריון של אחר מוחזר רק status: "held",
+    // כדי לא לחשוף מזהי לקוחות אחרים או פרטי שריונים פנימיים.
+    // heldByCustomerId נשאר (רק לשריון שלי) לתאימות עם useSeatHold
     const availability = seats.map((seat) => {
       const hold = holdBySeatId.get(String(seat._id));
+      const heldByMe = Boolean(hold) && String(hold.customerId) === currentUserId;
 
       const status = !seat.isActive
         ? "occupied"
@@ -448,11 +445,10 @@ export const getEventAvailability = async (req, res, next) => {
         seatType: seat.seatType,
         isAccessible: seat.seatType === "accessible",
         status,
-        holdId: hold ? String(hold._id) : null,
-        holdExpiresAt: hold ? hold.expiresAt : null,
-        heldByCustomerId: hold
-          ? String(hold.customerId)
-          : null,
+        heldByMe,
+        holdId: heldByMe ? String(hold._id) : null,
+        holdExpiresAt: heldByMe ? hold.expiresAt : null,
+        heldByCustomerId: heldByMe ? currentUserId : null,
       };
     });
 
@@ -473,6 +469,10 @@ export const getEventAvailability = async (req, res, next) => {
 
     return res.status(200).json({
       eventId: String(event._id),
+      // מצב המכירה (מחושב בשרת לפי שעון ישראל) ומצב הפרסום – כדי שמפת
+      // הישיבה תציג הודעה ותשבית בחירה כשהאירוע אינו פתוח למכירה
+      salesStatus: getSalesStatus(event, now),
+      publicationStatus: getPublicationStatus(event),
       pricingTiers: event.pricingTiers || [],
       areas,
       seats: availability,

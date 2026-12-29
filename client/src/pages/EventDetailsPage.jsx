@@ -2,23 +2,9 @@ import { useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { fetchEventById } from "../services/api.js";
+import SalesNotice from "../components/events/SalesNotice.jsx";
+import { getSalesNotice } from "../utils/eventStatus.js";
 import "./EventDetailsPage.css";
-
-// הודעה ללקוח כשהאירוע אינו פתוח למכירה (salesStatus מחושב בשרת)
-const SALES_NOTICES = {
-    paused: {
-        title: "מכירת הכרטיסים מושהית זמנית",
-        text: "לא ניתן לבחור מושבים לאירוע זה כרגע. נסו שוב מאוחר יותר.",
-    },
-    cancelled: {
-        title: "האירוע בוטל",
-        text: "לא ניתן לרכוש כרטיסים לאירוע זה.",
-    },
-    closed: {
-        title: "המכירה לאירוע זה הסתיימה",
-        text: "לא ניתן לרכוש כרטיסים לאירוע זה.",
-    },
-};
 
 export default function EventDetailsPage() {
     const { id } = useParams();
@@ -89,10 +75,8 @@ export default function EventDetailsPage() {
     }
 
     // אירוע שאינו פתוח למכירה: מציגים הודעה במקום הקישור לבחירת מושבים
-    const salesNotice =
-        event.salesStatus && event.salesStatus !== "open"
-            ? SALES_NOTICES[event.salesStatus] || SALES_NOTICES.closed
-            : null;
+    // (ההודעות משותפות למפת הישיבה – utils/eventStatus.js)
+    const salesNotice = getSalesNotice(event.salesStatus, event.publicationStatus);
 
     return (
         <div className="event-details-page">
@@ -154,13 +138,10 @@ export default function EventDetailsPage() {
 
                 {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה */}
                 {salesNotice ? (
-                    <div
-                        className={`sales-notice ${event.salesStatus}`}
-                        role="status"
-                    >
-                        <strong>{salesNotice.title}</strong>
-                        <span>{salesNotice.text}</span>
-                    </div>
+                    <SalesNotice
+                        salesStatus={event.salesStatus}
+                        publicationStatus={event.publicationStatus}
+                    />
                 ) : (
                     <Link
                         className="seating-link"

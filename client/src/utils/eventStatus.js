@@ -53,6 +53,45 @@ export const SALES_LABELS = {
   closed: 'סגור למכירה',
 }
 
+// הודעה ללקוח כשהאירוע אינו פתוח למכירה – משותפת לפרטי האירוע ולמפת הישיבה
+const SALES_NOTICES = {
+  paused: {
+    title: 'מכירת הכרטיסים מושהית זמנית',
+    text: 'לא ניתן לבחור מושבים לאירוע זה כרגע. נסו שוב מאוחר יותר.',
+  },
+  cancelled: {
+    title: 'האירוע בוטל',
+    text: 'לא ניתן לרכוש כרטיסים לאירוע זה.',
+  },
+  closed: {
+    title: 'המכירה לאירוע זה הסתיימה',
+    text: 'לא ניתן לרכוש כרטיסים לאירוע זה.',
+  },
+  // טיוטה או ממתין לאישור (נראה רק למפיק שלו ולמנהל)
+  unpublished: {
+    title: 'האירוע עדיין לא פורסם',
+    text: 'זוהי תצוגה מקדימה. לא ניתן לבחור מושבים או לרכוש כרטיסים לפני הפרסום.',
+  },
+}
+
+// ההודעה המתאימה לפי salesStatus ומצב הפרסום שמגיעים מהשרת.
+// אירוע פתוח למכירה (או ללא salesStatus) – null
+export function getSalesNotice(salesStatus, publicationStatus) {
+  if (!salesStatus || salesStatus === 'open') {
+    return null
+  }
+
+  if (
+    salesStatus === 'closed' &&
+    (publicationStatus === 'draft' || publicationStatus === 'pending')
+  ) {
+    return { kind: 'unpublished', ...SALES_NOTICES.unpublished }
+  }
+
+  const kind = SALES_NOTICES[salesStatus] ? salesStatus : 'closed'
+  return { kind, ...SALES_NOTICES[kind] }
+}
+
 export const hasPendingDeletionRequest = (event) =>
   event?.deletionRequest?.status === 'pending'
 

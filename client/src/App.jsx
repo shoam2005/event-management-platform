@@ -93,23 +93,14 @@ export default function App() {
             />
           </Route>
 
-          {/* לוח המפיק – פתוח גם למנהל (צפייה בלבד) */}
-          <Route
-            element={
-              <ProtectedRoute
-                allowedRoles={['admin', 'organizer']}
-              />
-            }
-          >
+          {/* לוח המפיק, יצירה ועריכה – מפיק בלבד. למנהל יש לוח בקרה משלו
+              (מנהל שמנסה להיכנס מועבר ל-/admin). אותו רכיב ליצירה ולעריכה;
+              key נפרד מאפס את הטופס במעבר בין יצירה לעריכה */}
+          <Route element={<ProtectedRoute allowedRoles={['organizer']} />}>
             <Route
               path="/organizer"
               element={<OrganizerDashboardPage />}
             />
-          </Route>
-
-          {/* יצירה ועריכה – מפיק בלבד. אותו רכיב לשני המצבים;
-              key נפרד מאפס את הטופס במעבר בין יצירה לעריכה */}
-          <Route element={<ProtectedRoute allowedRoles={['organizer']} />}>
             <Route
               path="/organizer/create-event"
               element={<CreateEventPage key="create" />}

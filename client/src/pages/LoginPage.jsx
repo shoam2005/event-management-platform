@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
-import { getHomePathByRole } from '../utils/roleRoutes.js'
+import { getPostLoginTarget } from '../utils/roleRoutes.js'
 import './LoginPage.css'
 
 // הטקסטים של כל סוג כניסה. הטופס והלוגיקה משותפים לשני המצבים
@@ -63,27 +63,9 @@ export default function LoginPage({ variant = 'customer' }) {
     try {
       const data = await login({ email, password })
 
-      const pathname = from?.pathname
-
-      // רק נתיב פנימי באתר (לא כתובת חיצונית) נחשב יעד חוקי
-      const isInternalPath =
-        typeof pathname === 'string' &&
-        pathname.startsWith('/') &&
-        !pathname.startsWith('//') &&
-        !pathname.includes('\\')
-
-      // חזרה לעמוד שהמשתמש ניסה להגיע אליו; אחרת – עמוד הבית של התפקיד
-      // שהשרת החזיר. עמוד שאינו מותר לתפקיד יופנה שוב ב-ProtectedRoute
-      navigate(
-        isInternalPath
-          ? {
-            pathname,
-            search: from.search || '',
-            hash: from.hash || '',
-          }
-          : getHomePathByRole(data.user?.role),
-        { replace: true }
-      )
+      // חזרה לעמוד שהמשתמש ניסה להגיע אליו, רק אם התפקיד שהשרת החזיר
+      // רשאי לראות אותו; אחרת – עמוד הבית של התפקיד (מנהל → /admin)
+      navigate(getPostLoginTarget(from, data.user?.role), { replace: true })
     } catch (err) {
       setError(getLoginErrorMessage(err))
     } finally {

@@ -21,8 +21,9 @@ const router = express.Router();
 // שליפת כל האירועים שפורסמו (קטלוג ציבורי)
 router.get("/", getEvents);
 
-// שליפת האירועים של המפיק המחובר – פתוח גם למנהל, שנכנס ללוח המפיק
-router.get("/my-events", verifyToken, checkRole("admin", "organizer"), getMyEvents);
+// שליפת האירועים של המפיק המחובר – מפיק בלבד.
+// המנהל רואה את כל האירועים דרך GET /api/admin/events
+router.get("/my-events", verifyToken, checkRole("organizer"), getMyEvents);
 
 // שליפת אירוע של המפיק המחובר בכל מצב (לעריכת טיוטה) – מפיק בלבד.
 // חייב להופיע לפני "/:id", אחרת "my-events" ייתפס כמזהה אירוע

@@ -33,7 +33,7 @@ export default function OrganizerDashboardPage() {
     const [requestingId, setRequestingId] = useState(null);
     const [busyId, setBusyId] = useState(null);
 
-    // רק מפיק יוצר, עורך ושולח לאישור. מנהל שנכנס ללוח רואה את הנתונים בלבד
+    // הלוח פתוח למפיק בלבד (ProtectedRoute ובשרת). הבדיקה נשארת כהגנה נוספת
     const isOrganizer = user?.role === 'organizer';
 
     // ניקוי ההודעה מההיסטוריה, כדי שלא תוצג שוב ברענון

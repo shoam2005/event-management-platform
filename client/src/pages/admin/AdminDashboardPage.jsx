@@ -215,12 +215,12 @@ export default function AdminDashboardPage() {
         />
       </section>
 
-      {/* קישור ללוח הבקרה של המפיק */}
-      <Link to="/organizer" className="admin-link-card">
-        <strong>מעבר ללוח הבקרה של המפיק ←</strong>
+      {/* קישור לעמוד ניהול האולמות הקיים */}
+      <Link to="/admin/halls" className="admin-link-card">
+        <strong>ניהול אולמות ←</strong>
         <span>
-          בלוח המפיק מוצגים רק אירועים שהמשתמש המחובר יצר. האירועים של כל
-          המפיקים מוצגים בטבלה שלמטה.
+          מעבר לעמוד ניהול האולמות של המערכת. האירועים של כל המפיקים מוצגים
+          בטבלה שלמטה.
         </span>
       </Link>
 

@@ -33,6 +33,7 @@
         "cancellationReason": { "bsonType": "string", "maxLength": 500 },
         "cancelledAt": { "bsonType": "date" },
         "salesLockVersion": { "bsonType": ["int", "long", "double"] },
+        "scheduleLockVersion": { "bsonType": ["int", "long", "double"] },
         "pricingTiers": {
           "bsonType": "array",
           "items": {

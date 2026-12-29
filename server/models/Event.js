@@ -147,6 +147,12 @@ const eventSchema = new mongoose.Schema(
         salesLockVersion: {
             type: Number,
         },
+        // מונה שמשמש כנעילה בבדיקת האולם: אישור פרסום מגדיל אותו בכל
+        // האירועים האחרים באותו אולם ותאריך, כך ששני אישורים מקבילים
+        // של אירועים חופפים מתנגשים (ראו publishIfHallAvailable)
+        scheduleLockVersion: {
+            type: Number,
+        },
         pricingTiers: {
             type: [pricingTierSchema],
             required: true,

@@ -190,6 +190,52 @@
   color: #7a5a00;
 }
 
+/* אזהרה חוסמת: חפיפה בשעות עם אירוע שפורסם באותו אולם */
+.pub-danger {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #f1b9b9;
+  border-radius: 10px;
+  background: #fdecec;
+  color: #8a1f1f;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* רשימת האירועים הקיימים באולם באותו תאריך */
+.pub-schedule-title {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.pub-schedule-list {
+  margin: 0;
+  padding-right: 20px;
+}
+
+.pub-schedule-name {
+  font-weight: 600;
+}
+
+.pub-schedule-tag {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pub-schedule-tag-blocking {
+  background: #8a1f1f;
+  color: #fff;
+}
+
+.pub-schedule-summary {
+  margin: 6px 0 0;
+}
+
 .pub-note {
   border: 1px solid var(--color-border);
   background: var(--color-surface-hover);

@@ -11,6 +11,54 @@ import './PublicationRequests.css'
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('he-IL') : '—'
 
+// תיאור מצב האירוע הקיים באולם, כפי שהשרת סיווג אותו
+function getConflictStatusLabel(conflict) {
+  if (conflict.publicationStatus === 'pending') {
+    return 'בקשת פרסום ממתינה'
+  }
+
+  return conflict.salesPaused ? 'פורסם · המכירה מושהית' : 'פורסם'
+}
+
+// התראה על אירועים אחרים באותו אולם ובאותו תאריך (הבדיקה מתבצעת בשרת).
+// חפיפה בשעות עם אירוע שפורסם – חוסמת אישור. כל השאר – התראה בלבד
+function ScheduleConflicts({ schedule }) {
+  if (!schedule?.conflicts?.length) {
+    return null
+  }
+
+  const blocking = schedule.hasBlockingConflict
+
+  return (
+    <div className={blocking ? 'pub-danger' : 'pub-warning'} role="note">
+      <strong className="pub-schedule-title">קיים אירוע בתאריך זה</strong>
+
+      <ul className="pub-schedule-list">
+        {schedule.conflicts.map((conflict) => (
+          <li key={conflict._id}>
+            <span className="pub-schedule-name">{conflict.title}</span>
+            {' · '}
+            <span dir="ltr">{conflict.startTime} - {conflict.endTime}</span>
+            {' · '}
+            {getConflictStatusLabel(conflict)}
+            {conflict.overlaps && (
+              <span className={conflict.blocking ? 'pub-schedule-tag pub-schedule-tag-blocking' : 'pub-schedule-tag'}>
+                חפיפה בשעות
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <p className="pub-schedule-summary">
+        {blocking
+          ? 'האולם תפוס בשעות חופפות על ידי אירוע שכבר פורסם, ולכן לא ניתן לאשר את הפרסום. אפשר לדחות את הבקשה.'
+          : 'אין חפיפה בשעות עם אירוע שפורסם, ולכן אפשר לאשר את הפרסום.'}
+      </p>
+    </div>
+  )
+}
+
 // ניהול בקשות פרסום: צפייה בכל פרטי האירוע, ואז אישור או דחייה עם סיבה.
 // requests = תוצאת הטעינה מלוח המנהל. onActionDone = טעינה מחדש של כל הנתונים בלוח
 export default function PublicationRequests({ requests, token, onActionDone }) {
@@ -64,8 +112,13 @@ export default function PublicationRequests({ requests, token, onActionDone }) {
   }
 
   const handleApprove = (event) => {
+    // אירועים נוספים באולם באותו תאריך שלא חוסמים – תזכורת בחלון האישור
+    const scheduleNote = event.scheduleConflicts?.conflicts?.length
+      ? '\n\nשימו לב: קיימים אירועים נוספים באולם בתאריך זה (ללא חפיפה עם אירוע שפורסם).'
+      : ''
+
     const confirmed = window.confirm(
-      `לאשר ולפרסם את "${event.title}"?\n\nלאחר הפרסום הכנס יופיע בקטלוג ללקוחות ולא ניתן יהיה לערוך אותו.`
+      `לאשר ולפרסם את "${event.title}"?\n\nלאחר הפרסום הכנס יופיע בקטלוג ללקוחות ולא ניתן יהיה לערוך אותו.${scheduleNote}`
     )
 
     if (confirmed) {
@@ -100,6 +153,8 @@ export default function PublicationRequests({ requests, token, onActionDone }) {
         const isBusy = busyId === event._id
         // כשיש בקשת ביטול פתוחה – השרת חוסם אישור ודחייה של הפרסום
         const blockedByDeletion = hasPendingDeletionRequest(event)
+        // חפיפה בשעות עם אירוע שפורסם באותו אולם – השרת חוסם את האישור
+        const blockedByHall = Boolean(event.scheduleConflicts?.hasBlockingConflict)
 
         return (
           <article className="pub-card" key={event._id}>
@@ -129,6 +184,8 @@ export default function PublicationRequests({ requests, token, onActionDone }) {
               </p>
             )}
 
+            <ScheduleConflicts schedule={event.scheduleConflicts} />
+
             {/* כל פרטי האירוע – כפתורי האישור והדחייה מופיעים רק אחרי הצפייה */}
             {isExpanded && (
               <div className="pub-details">
@@ -155,7 +212,8 @@ export default function PublicationRequests({ requests, token, onActionDone }) {
                     <button
                       type="button"
                       className="pub-approve-button"
-                      disabled={isBusy}
+                      disabled={isBusy || blockedByHall}
+                      title={blockedByHall ? 'האולם תפוס בשעות חופפות – לא ניתן לאשר' : undefined}
                       onClick={() => handleApprove(event)}
                     >
                       {isBusy ? 'מאשר...' : 'אישור ופרסום'}

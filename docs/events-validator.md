@@ -14,6 +14,7 @@
 | `deletionRequest` | אובייקט עם `status` (`pending` / `approved` / `rejected`), `reason` ו־`requestedAt` כחובה, ו־`adminResponse` ו־`respondedAt` כרשות |
 | `submittedAt`, `cancelledAt`, `createdAt`, `updatedAt` | תאריך |
 | `salesLockVersion` | מספר (מונה הנעילה של המכירה) |
+| `scheduleLockVersion` | מספר (מונה הנעילה של בדיקת האולם באישור פרסום) |
 | `pricingTiers[]` | `areaId` (ObjectId) ו־`price` גדול מ־0 |
 | `agenda[]` | `title` חובה, `description` רשות |
 

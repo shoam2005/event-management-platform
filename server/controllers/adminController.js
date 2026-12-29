@@ -12,6 +12,14 @@ import {
   REASON_MIN_LENGTH,
   REASON_MAX_LENGTH,
 } from '../utils/eventLifecycle.js'
+import {
+  getScheduleConflicts,
+  publishIfHallAvailable,
+} from '../utils/hallSchedule.js'
+
+// הודעה כשאישור נחסם בגלל אירוע שפורסם באותו אולם בשעות חופפות
+const HALL_CONFLICT_MESSAGE =
+  'The hall is already booked at overlapping times by a published event'
 
 // תפקידים שמותר לסנן לפיהם ברשימת המשתמשים
 const ALLOWED_ROLES = ['customer', 'organizer', 'admin']
@@ -170,10 +178,23 @@ export const getAllEvents = async (req, res, next) => {
       .populate('pricingTiers.areaId', 'name capacity')
 
     const now = new Date()
+    const list = events.map((event) => withLifecycleInfo(event, now))
+
+    // בבקשות פרסום פתוחות – מצרפים לכל בקשה את בדיקת האולם, כדי שהמנהל
+    // יראה מיד אירועים אחרים באותו אולם ובאותו תאריך
+    if (filter === OPEN_PUBLICATION_FILTER) {
+      const schedules = await Promise.all(
+        events.map((event) => getScheduleConflicts(event))
+      )
+
+      list.forEach((item, index) => {
+        item.scheduleConflicts = schedules[index]
+      })
+    }
 
     return res.status(200).json({
-      count: events.length,
-      events: events.map((event) => withLifecycleInfo(event, now)),
+      count: list.length,
+      events: list,
     })
   } catch (error) {
     return next(error)
@@ -224,23 +245,33 @@ export const approveEvent = async (req, res, next) => {
       return res.status(409).json({ message: 'Event date has already passed' })
     }
 
-    const event = await Event.findOneAndUpdate(
+    // האישור ובדיקת האולם מתבצעים יחד בטרנזקציה אחת, כך שאי אפשר לעקוף
+    // את הבדיקה דרך ה-API ואי אפשר לאשר במקביל שני אירועים חופפים
+    const outcome = await publishIfHallAvailable(
       {
         ...pendingRequestFilter(id),
         eventDate: { $gte: getZoneTodayAsEventDate(now) },
       },
-      { $set: { publicationStatus: 'published', rejectionReason: '' } },
-      { returnDocument: 'after' }
+      { $set: { publicationStatus: 'published', rejectionReason: '' } }
     )
 
-    if (!event) {
+    if (outcome.result === 'hall-conflict') {
+      return res.status(409).json({
+        message: HALL_CONFLICT_MESSAGE,
+        scheduleConflicts: outcome.schedule,
+      })
+    }
+
+    if (outcome.result !== 'published') {
       const failure = await explainAdminFailure(id, 'approve')
       return res.status(failure.code).json({ message: failure.message })
     }
 
     return res.status(200).json({
       message: 'Event approved and published',
-      event,
+      event: outcome.event,
+      // אירועים נוספים באולם באותו תאריך שלא חסמו את האישור (התראה בלבד)
+      scheduleConflicts: outcome.schedule,
     })
   } catch (error) {
     return next(error)

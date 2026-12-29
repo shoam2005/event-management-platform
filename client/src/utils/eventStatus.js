@@ -106,6 +106,8 @@ const SERVER_MESSAGES = {
   'Sales are paused while a cancellation request is pending':
     'מכירת הכרטיסים מושהית עד להחלטה על בקשת הביטול',
   'Event is not open for sales': 'האירוע אינו פתוח למכירה',
+  'The hall is already booked at overlapping times by a published event':
+    'האולם כבר תפוס בשעות חופפות על ידי אירוע שפורסם. לא ניתן לאשר את הפרסום',
   'title is required': 'יש להזין שם לכנס',
   'description is required': 'יש להזין תיאור לכנס',
   'eventDate is required': 'יש לבחור תאריך לכנס',

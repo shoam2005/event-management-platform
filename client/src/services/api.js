@@ -24,15 +24,28 @@ export async function apiRequest(path, { method = 'GET', token, body } = {}) {
   return data;
 }
 
-export function fetchEventAvailability(eventId) {
-  return apiRequest(`/events/${eventId}/availability`);
+export function fetchEventAvailability(eventId, token) {
+  return apiRequest(`/events/${eventId}/availability`, {
+    token,
+  });
+}
+// שליפת קטלוג האירועים הציבורי
+export function fetchEvents() {
+  return apiRequest('/events');
 }
 
-export function createSeatHold({ eventId, seatId }, token) {
+// שליפת פרטי אירוע למשתמש מחובר
+export function fetchEventById(eventId, token) {
+  return apiRequest(`/events/${eventId}`, {
+    token,
+  });
+}
+
+export function createSeatHold({ eventId, seatIds }, token) {
   return apiRequest('/holds', {
     method: 'POST',
     token,
-    body: { eventId, seatId },
+    body: { eventId, seatIds },
   });
 }
 

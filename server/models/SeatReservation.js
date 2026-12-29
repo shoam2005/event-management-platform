@@ -30,5 +30,4 @@ seatReservationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 seatReservationSchema.index({ eventId: 1, seatId: 1 }, { unique: true })
 
 const SeatReservation = mongoose.model('SeatReservation', seatReservationSchema, 'seatReservations')
-
 export default SeatReservation

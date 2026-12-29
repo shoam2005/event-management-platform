@@ -33,6 +33,9 @@ export default function SeatingMap({
   onToggleSeat,
   isLoading = false,
   error = null,
+  // תצוגת מנהל (מבנה האולם בלבד): כותרת "מפת האולם", בלי מחירים ובלי
+  // מצב מכירה, ולחיצה על מושב לא עושה דבר. ברירת המחדל – מפת הלקוח הרגילה
+  adminView = false,
 }) {
   const [zoom, setZoom] = useState(1);
 
@@ -142,8 +145,8 @@ export default function SeatingMap({
       zoneName,
       `שורה ${row.rowNumber}`,
       `מושב ${seat.seatNumber}`,
-      formatPrice(price),
-      status,
+      adminView ? '' : formatPrice(price),
+      adminView ? '' : status,
       isAccessible ? 'מושב נגיש' : '',
     ].filter(Boolean).join(' | ');
 
@@ -158,7 +161,7 @@ export default function SeatingMap({
 
         title={description}
         onClick={() =>
-          onToggleSeat?.({
+          !adminView && onToggleSeat?.({
             seatId: meta.seatId,
             zoneName,
             rowNumber: row.rowNumber,
@@ -195,9 +198,11 @@ export default function SeatingMap({
       >
         <header className={styles.zoneHeader}>
           <h3>{code} — {config.title}</h3>
-          <span className={styles.zonePrice}>
-            {formatPrice(price)}
-          </span>
+          {!adminView && (
+            <span className={styles.zonePrice}>
+              {formatPrice(price)}
+            </span>
+          )}
           <small>{count} מושבים</small>
         </header>
 
@@ -234,7 +239,7 @@ export default function SeatingMap({
           SEATING PLAN
         </span>
 
-        <h2>בחירת מקומות ישיבה</h2>
+        <h2>{adminView ? 'מפת האולם' : 'בחירת מקומות ישיבה'}</h2>
 
         <p>
           {totalSeats} מושבים · {areas.length} אזורי ישיבה

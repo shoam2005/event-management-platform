@@ -17,7 +17,7 @@
   align-items: center;
   margin-bottom: 45px;
   padding: 25px;
-  background: var(--color-background);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 14px;
   box-shadow: var(--shadow-card);
@@ -114,7 +114,7 @@
   overflow: hidden;
   border-radius: 8px;
   box-shadow: var(--shadow-card);
-  background: var(--color-background);
+  background: var(--color-surface);
   font-family: inherit;
   color: #5d1024;
 }
@@ -362,7 +362,6 @@
     padding: 9px 15px;
   }
 }
-
 /* מצב PDF – הצגת הכרטיס בלבד */
 
 .ticket-print-mode {

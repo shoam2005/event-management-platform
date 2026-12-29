@@ -1,9 +1,14 @@
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { fetchEventById } from "../services/api.js";
+import SalesNotice from "../components/events/SalesNotice.jsx";
+import { getSalesNotice } from "../utils/eventStatus.js";
 import "./EventDetailsPage.css";
 
 export default function EventDetailsPage() {
     const { id } = useParams();
+    const { token, isAuthLoading, logout } = useAuth();
 
     // שמירת פרטי האירוע ומצבי העמוד
     const [event, setEvent] = useState(null);
@@ -12,32 +17,50 @@ export default function EventDetailsPage() {
 
     // שליפת פרטי האירוע לפי המזהה שבכתובת
     useEffect(() => {
-        const fetchEvent = async () => {
-            try {
-                const response = await fetch(
-                    `http://localhost:3000/api/events/${id}`
-                );
+        if (isAuthLoading || !token) return;
 
-                if (response.status === 404) {
-                    setError("האירוע לא נמצא.");
+        let active = true;
+
+        const fetchEvent = async () => {
+            setLoading(true);
+            setError("");
+            setEvent(null);
+
+            try {
+                const data = await fetchEventById(id, token);
+
+                if (active) {
+                    setEvent(data.event);
+                }
+
+            } catch (err) {
+                if (!active) return;
+
+                if (err.status === 401) {
+                    logout();
                     return;
                 }
 
-                if (!response.ok) {
-                    throw new Error("אירעה שגיאה בטעינת האירוע.");
+                if (err.status === 404) {
+                    setError("האירוע לא נמצא.");
+                } else {
+                    setError("אירעה שגיאה בטעינת האירוע.");
                 }
 
-                const data = await response.json();
-                setEvent(data.event);
-            } catch (error) {
-                setError(error.message);
             } finally {
-                setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
         };
 
         fetchEvent();
-    }, [id]);
+
+        return () => {
+            active = false;
+        };
+
+    }, [id, token, isAuthLoading, logout]);
 
     if (loading) {
         return <p className="details-message">טוען פרטי אירוע...</p>;
@@ -50,6 +73,10 @@ export default function EventDetailsPage() {
     if (!event) {
         return <p className="details-message">האירוע לא נמצא.</p>;
     }
+
+    // אירוע שאינו פתוח למכירה: מציגים הודעה במקום הקישור לבחירת מושבים
+    // (ההודעות משותפות למפת הישיבה – utils/eventStatus.js)
+    const salesNotice = getSalesNotice(event.salesStatus, event.publicationStatus);
 
     return (
         <div className="event-details-page">
@@ -109,14 +136,23 @@ export default function EventDetailsPage() {
                     </section>
                 )}
 
-                {/* מעבר למפת הישיבה של האירוע */}
-                <Link
-                    className="seating-link"
-                    to={`/events/${event._id}/seating`}
-                >
-                    לבחירת מושבים
-                    <span>←</span>
-                </Link>
+                {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה.
+                    נתוני האירוע עוברים ב-state למפת הישיבה ומשם ל-Checkout */}
+                {salesNotice ? (
+                    <SalesNotice
+                        salesStatus={event.salesStatus}
+                        publicationStatus={event.publicationStatus}
+                    />
+                ) : (
+                    <Link
+                        className="seating-link"
+                        to={`/events/${event._id}/seating`}
+                        state={{ event }}
+                    >
+                        לבחירת מושבים
+                        <span>←</span>
+                    </Link>
+                )}
 
                 {/* חזרה לקטלוג האירועים */}
                 <Link className="back-link" to="/events">

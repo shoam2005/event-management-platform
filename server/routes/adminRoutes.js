@@ -9,6 +9,7 @@ import {
   rejectDeletion,
   cancelEvent,
   getUsers,
+  getHalls,
 } from '../controllers/adminController.js'
 import { verifyToken } from '../middleware/authMiddleware.js'
 import { checkRole } from '../middleware/roleMiddleware.js'
@@ -38,6 +39,9 @@ router.patch('/events/:id/deletion/reject', rejectDeletion)
 
 // ביטול ישיר של אירוע על ידי המנהל: body { "reason": "..." }
 router.patch('/events/:id/cancel', cancelEvent)
+
+// מבנה האולמות וה-Areas, עם התראות על אי-התאמה (קריאה בלבד)
+router.get('/halls', getHalls)
 
 // משתמשים (אפשר לסנן: ?role=customer / organizer / admin)
 router.get('/users', getUsers)

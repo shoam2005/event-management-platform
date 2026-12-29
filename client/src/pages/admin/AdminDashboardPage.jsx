@@ -1,7 +1,8 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest } from '../../services/api.js'
+import { useAdminRequest } from '../../hooks/useAdminRequest.js'
 import {
   PUBLICATION_LABELS,
   SALES_LABELS,
@@ -26,39 +27,7 @@ const STATUS_LABELS = {
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('he-IL') : '—'
 
-// Hook לטעינת נתונים מנתיב מנהל, עם מצב טעינה, שגיאה וטעינה מחדש.
-// הדגל active מונע עדכון מצב מתשובה שהגיעה אחרי שהרכיב כבר לא מוצג
-function useAdminRequest(path, token) {
-  const [state, setState] = useState({ data: null, loading: true, error: '' })
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let active = true
-
-    apiRequest(path, { token })
-      .then((data) => {
-        if (active) {
-          setState({ data, loading: false, error: '' })
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setState({ data: null, loading: false, error: 'שגיאה בטעינת הנתונים' })
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [path, token, reloadKey])
-
-  const reload = useCallback(() => {
-    setState((prev) => ({ ...prev, loading: true, error: '' }))
-    setReloadKey((key) => key + 1)
-  }, [])
-
-  return { ...state, reload }
-}
+// useAdminRequest (טעינה, שגיאה וטעינה מחדש) נמצא ב-hooks/useAdminRequest.js
 
 // תצוגה אחידה למצבי טעינה, שגיאה ורשימה ריקה. מחזירה null כשיש נתונים להצגה
 function SectionStatus({ loading, error, isEmpty, emptyText, onRetry }) {

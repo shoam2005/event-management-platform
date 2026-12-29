@@ -1,6 +1,9 @@
 import mongoose from 'mongoose'
 import Event, { PUBLISHED_FILTER } from '../models/Event.js'
 import User from '../models/User.js'
+import Hall from '../models/Hall.js'
+import Area from '../models/Area.js'
+import { buildHallsOverview } from '../utils/hallOverview.js'
 import {
   parseReason,
   hasEventEnded,
@@ -313,6 +316,22 @@ export const rejectEvent = async (req, res, next) => {
       message: 'Event publication request rejected',
       event,
     })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+// מבנה האולמות וה-Areas ללוח המנהל (קריאה בלבד), כולל התראות על
+// אי-התאמה בין הקיבולת למושבים בפועל ובין אזורי האולם ל-Areas.
+// הנתונים לא מתוקנים אוטומטית
+export const getHalls = async (req, res, next) => {
+  try {
+    const [halls, areas] = await Promise.all([
+      Hall.find().sort({ name: 1 }).lean(),
+      Area.find().sort({ name: 1 }).lean(),
+    ])
+
+    return res.status(200).json(buildHallsOverview(halls, areas))
   } catch (error) {
     return next(error)
   }

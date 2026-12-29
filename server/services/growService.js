@@ -39,7 +39,20 @@ export async function createGrowPaymentProcess(paymentId, amount, customer) {
   return growResponse
 }
 
+// פרויקט לימודי: התשלום עובר בעמוד ה-sandbox של Grow, ואימות התשלום
+// וההחזר הם מדומים (אין כסף אמיתי). הגנה יחידה: בסביבת ייצור
+// (NODE_ENV=production) האימות המדומה חסום, כדי שלא יאשר תשלומים אמיתיים
+export function assertMockPaymentAllowed() {
+  if (process.env.NODE_ENV === 'production') {
+    const error = new Error('Mock payment verification is disabled in production')
+    error.statusCode = 503
+    throw error
+  }
+}
+
 export async function verifyGrowPayment(payment) {
+  assertMockPaymentAllowed()
+
   // TODO: אימות תשלום מול Grow
 
   // תשובה זמנית לצורך המשך הפיתוח
@@ -54,7 +67,8 @@ export async function verifyGrowPayment(payment) {
 export async function refundGrowPayment(paymentResult) {
   // TODO: ביצוע החזר כספי מול Grow
 
-  // תשובה מדומה לצורך המשך הפיתוח
+  // תשובה מדומה לצורך המשך הפיתוח. הסטטוס refunded במערכת הזו מציין
+  // החזר מדומה בלבד – לא בוצע החזר כספי אמיתי (פרויקט לימודי)
   return {
     status: 'refunded',
     amount: paymentResult.amount,

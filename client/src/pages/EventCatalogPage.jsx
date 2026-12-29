@@ -11,6 +11,12 @@ import EventCard from '../components/events/EventCard.jsx';
 
 import './EventCatalogPage.css';
 
+// תגית על כרטיס בקטלוג כשהמכירה אינה פתוחה (salesStatus מחושב בשרת)
+const SALES_BADGES = {
+    paused: "המכירה מושהית",
+    closed: "המכירה הסתיימה",
+};
+
 export default function EventCatalogPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -208,11 +214,19 @@ export default function EventCatalogPage() {
         ) : (
           <div className="catalog-events-grid">
 
+            {/* תגית מצב המכירה מוצגת מעל הכרטיס, בלי לשנות את EventCard */}
             {filteredEvents.map((event) => (
-              <EventCard
-                key={event._id}
-                event={event}
-              />
+              <div key={event._id} className="catalog-card-item">
+                {SALES_BADGES[event.salesStatus] && (
+                  <span
+                    className={`catalog-sales-badge ${event.salesStatus}`}
+                  >
+                    {SALES_BADGES[event.salesStatus]}
+                  </span>
+                )}
+
+                <EventCard event={event} />
+              </div>
             ))}
 
           </div>

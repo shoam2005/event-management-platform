@@ -20,6 +20,7 @@ import { validateSeatReservations, updateSeatsAvailability } from '../services/s
 import { createTickets } from '../services/ticketService.js'
 import { createOrder } from '../services/orderService.js'
 import { deleteHold } from '../services/holdService.js'
+import { lockEventForSalesOrThrow } from '../utils/eventLifecycle.js'
 
 export async function createPurchase(req, res) {
   let session
@@ -87,6 +88,22 @@ export async function createPurchase(req, res) {
     session = await mongoose.startSession()
 
     await session.withTransaction(async () => {
+      // נעילת האירוע למכירה ובדיקה חוזרת של השריונים באותה טרנזקציה שבה
+      // נוצרים התשלום וההזמנה – כך שביטול מקביל של האירוע או שריון
+      // שפג בינתיים לא יאפשרו ליצור הזמנה
+      await lockEventForSalesOrThrow(eventId, session)
+
+      const stillReserved = await validateSeatReservations(
+        { eventId, customerId, seatIds },
+        session,
+      )
+
+      if (!stillReserved) {
+        const error = new Error('Seat reservations are invalid or expired')
+        error.statusCode = 409
+        throw error
+      }
+
       // יצירת תשלום ראשוני
       payment = await createPayment(amount, session)
 
@@ -160,6 +177,15 @@ export async function createPurchase(req, res) {
       paymentUrl: growResponse.data.url,
     })
   } catch (error) {
+    // אירוע שאינו פתוח למכירה, אירוע שלא קיים או שריון שפג
+    // (מתוך הטרנזקציה – לפני שנוצרו תשלום או הזמנה)
+    if (error.statusCode === 404 || error.statusCode === 409) {
+      return res.status(error.statusCode).json({
+        message: error.message,
+        ...(error.salesStatus && { salesStatus: error.salesStatus }),
+      })
+    }
+
     console.error('Create purchase error:', error)
     console.error('Error cause:', error.cause)
 
@@ -239,6 +265,11 @@ export async function completePurchase(req, res) {
     let tickets
 
     await session.withTransaction(async () => {
+      // 3.0 נעילת האירוע למכירה – פעולת הכתיבה הראשונה בטרנזקציה.
+      // אם האירוע בוטל, הושהה או נסגר אחרי התשלום, הטרנזקציה מבוטלת,
+      // לא נוצרים כרטיסים, והתשלום עובר לטיפול ההחזר (refundFailedPurchase)
+      await lockEventForSalesOrThrow(order.eventId, session)
+
       // 3.1 בדיקת תוקף נעילות המושבים
       const areSeatsReserved = await validateSeatReservations(
         {
@@ -332,6 +363,14 @@ export async function completePurchase(req, res) {
           message: 'Purchase failed and refund requires verification',
         })
       }
+    }
+
+    // האימות המדומה חסום בסביבת ייצור (assertMockPaymentAllowed) –
+    // לא נוצרים כרטיסים וההזמנה נשארת ממתינה
+    if (error.statusCode === 503) {
+      return res.status(503).json({
+        message: error.message,
+      })
     }
 
     // טיפול בשגיאות אחרות

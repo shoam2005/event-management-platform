@@ -8,6 +8,9 @@ import holdRoutes from './routes/holdRoutes.js'
 import seatRoutes from './routes/seatRoutes.js'
 import ticketRoutes from './routes/ticketRoutes.js'
 import paymentRoutes from './routes/paymentRoutes.js'
+import adminRoutes from './routes/adminRoutes.js'
+import { verifyToken } from './middleware/authMiddleware.js'
+import { requireEventOpenForSales } from './middleware/eventSalesGuard.js'
 import cors from 'cors'
 
 dotenv.config()
@@ -47,6 +50,9 @@ app.use('/api/halls', hallRoutes)
 app.use('/api/events', eventRoutes)
 
 // Hold routes
+// שריון מושבים מותר רק לאירוע מפורסם, לא מבוטל ושעוד לא התחיל.
+// הבדיקה רצה לפני holdRoutes, בלי לשנות את הקוד של תהליך הרכישה
+app.post('/api/holds', verifyToken, requireEventOpenForSales)
 app.use('/api/holds', holdRoutes)
 
 // Seat routes
@@ -57,6 +63,9 @@ app.use('/api/payments', paymentRoutes)
 
 // Ticket routes
 app.use('/api/tickets', ticketRoutes)
+
+// Admin routes (admin only)
+app.use('/api/admin', adminRoutes)
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({

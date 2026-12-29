@@ -2,6 +2,7 @@
 import mongoose from "mongoose"
 import SeatReservation from "../models/SeatReservation.js"
 import Seat from "../models/Seat.js"
+import { lockEventForSalesOrThrow } from "../utils/eventLifecycle.js"
 
 export async function createHold(req, res) {
   let session
@@ -50,6 +51,10 @@ export async function createHold(req, res) {
     let reservations
 
     await session.withTransaction(async () => {
+      // נעילת האירוע למכירה – פעולת הכתיבה הראשונה בטרנזקציה, כדי
+      // שביטול או השהיה מקבילים של האירוע יתנגשו בשריון ולא יעקפו אותו
+      await lockEventForSalesOrThrow(eventId, session)
+
       const seats = await Seat.find({
         _id: { $in: seatIds },
         eventId,
@@ -156,6 +161,14 @@ export async function createHold(req, res) {
         unavailableSeatIds: error.keyValue?.seatId
           ? [error.keyValue.seatId]
           : [],
+      })
+    }
+
+    // אירוע שאינו פתוח למכירה (או שלא קיים) – מתוך הנעילה בטרנזקציה
+    if (error.salesStatus || error.status === 404) {
+      return res.status(error.status).json({
+        message: error.message,
+        ...(error.salesStatus && { salesStatus: error.salesStatus }),
       })
     }
 

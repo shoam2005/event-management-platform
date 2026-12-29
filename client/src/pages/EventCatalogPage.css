@@ -247,3 +247,36 @@
     font-size: 23px;
   }
 }
+
+/* תגית מצב מכירה על כרטיס אירוע – מוצמדת לפינת התמונה של הכרטיס */
+.catalog-card-item {
+    position: relative;
+    min-width: 0;
+}
+
+.catalog-sales-badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 1;
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    box-shadow: var(--shadow-card);
+    pointer-events: none;
+    transition: transform 0.25s ease;
+}
+
+/* התגית זזה יחד עם הכרטיס כשהוא מורם בריחוף */
+.catalog-card-item:hover .catalog-sales-badge {
+    transform: translateY(-5px);
+}
+
+.catalog-sales-badge.paused {
+    background: #fff4e0;
+    color: #9a5b00;
+}

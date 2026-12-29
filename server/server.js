@@ -7,6 +7,7 @@ import eventRoutes from './routes/eventRoutes.js'
 import holdRoutes from './routes/holdRoutes.js'
 import seatRoutes from './routes/seatRoutes.js'
 import ticketRoutes from './routes/ticketRoutes.js'
+import paymentRoutes from './routes/paymentRoutes.js'
 import cors from 'cors'
 
 dotenv.config()
@@ -50,6 +51,9 @@ app.use('/api/holds', holdRoutes)
 
 // Seat routes
 app.use('/api/seats', seatRoutes)
+
+// Payment routes
+app.use('/api/payments', paymentRoutes)
 
 // Ticket routes
 app.use('/api/tickets', ticketRoutes)

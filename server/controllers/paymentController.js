@@ -11,15 +11,12 @@ import {
   calculateAmount,
   createPayment,
   validateCompletePurchase,
-  confirmPurchaseRecords,
-  refundFailedPurchase,
 } from '../services/paymentService.js'
 
 import { createGrowPaymentProcess, verifyGrowPayment } from '../services/growService.js'
-import { validateSeatReservations, updateSeatsAvailability } from '../services/seatService.js'
-import { createTickets } from '../services/ticketService.js'
+import { validateSeatReservations } from '../services/seatService.js'
+import { completePurchaseFlow } from '../services/purchaseService.js'
 import { createOrder } from '../services/orderService.js'
-import { deleteHold } from '../services/holdService.js'
 
 export async function createPurchase(req, res) {
   let session
@@ -174,15 +171,8 @@ export async function createPurchase(req, res) {
 }
 
 export async function completePurchase(req, res) {
-  let session
-  let payment
-  let order
-  let paymentResult
-  let paymentConfirmed = false
-  let purchaseCompleted = false
-
   try {
-    // 1. אימות נתוני הרכישה וההרשאות
+    // אימות המשתמש ובעלות על ההזמנה
     const validation = await validateCompletePurchase(req.body, req.user?.userId)
 
     if (!validation.valid) {
@@ -191,163 +181,20 @@ export async function completePurchase(req, res) {
       })
     }
 
-    payment = validation.data.payment
-    order = validation.data.order
+    const { payment, order } = validation.data
 
-    // 2. אימות התשלום מול Grow
-    paymentResult = await verifyGrowPayment(payment)
+    // אימות מול Grow אם התשלום עדיין ממתין
+    const paymentResult = payment.status === 'pending' ? await verifyGrowPayment(payment) : null
 
-    // התשלום עדיין ממתין לאישור
-    if (paymentResult?.status === 'pending') {
-      return res.status(202).json({
-        message: 'Payment is still pending',
-      })
-    }
+    // הפעלת הלוגיקה המשותפת
+    const result = await completePurchaseFlow(payment, order, paymentResult)
 
-    // בדיקת תקינות תוצאת האימות
-    if (!paymentResult || !['paid', 'amount_mismatch'].includes(paymentResult.status)) {
-      throw new Error('Unexpected payment verification result')
-    }
-
-    // בדיקת תקינות פרטי העסקה
-    if (
-      !Number.isFinite(paymentResult.amount) ||
-      paymentResult.amount < 0.01 ||
-      !paymentResult.transactionId ||
-      !paymentResult.transactionToken
-    ) {
-      throw new Error('Invalid payment transaction details')
-    }
-
-    // התקבל אישור על עסקה ששולמה
-    paymentConfirmed = true
-
-    // בדיקת התאמה בין הסכום ששולם לסכום ההזמנה
-    if (
-      paymentResult.status === 'amount_mismatch' ||
-      paymentResult.amount !== payment.amount ||
-      paymentResult.amount !== order.totalAmount
-    ) {
-      const error = new Error('Payment amount mismatch')
-      error.statusCode = 409
-      throw error
-    }
-
-    // 3. פתיחת טרנזקציה להשלמת הרכישה
-    session = await mongoose.startSession()
-
-    let tickets
-
-    await session.withTransaction(async () => {
-      // 3.1 בדיקת תוקף נעילות המושבים
-      const areSeatsReserved = await validateSeatReservations(
-        {
-          eventId: order.eventId,
-          customerId: order.customerId,
-          seatIds: order.seatIds,
-        },
-        session,
-      )
-
-      if (!areSeatsReserved) {
-        const error = new Error('Seat reservations are invalid or expired')
-        error.statusCode = 409
-        throw error
-      }
-
-      // 3.2 עדכון התשלום וההזמנה
-      await confirmPurchaseRecords(payment._id, order._id, paymentResult, session)
-
-      // 3.3 סימון המושבים כתפוסים
-      await updateSeatsAvailability(order, session)
-
-      // 3.4 מחיקת נעילות המושבים
-      const deletedHolds = await deleteHold(
-        {
-          eventId: order.eventId,
-          customerId: order.customerId,
-          seatIds: order.seatIds,
-        },
-        session,
-      )
-
-      // בדיקה שכל הנעילות נמחקו
-      if (deletedHolds.deletedCount !== order.seatIds.length) {
-        throw new Error('Could not delete all seat reservations')
-      }
-
-      // 3.5 יצירת כרטיסים
-      tickets = await createTickets(order, session)
-
-      // בדיקה שנוצרו כל הכרטיסים
-      if (tickets.length !== order.seatIds.length) {
-        throw new Error('Could not create all tickets')
-      }
-    })
-
-    // הטרנזקציה הסתיימה בהצלחה
-    purchaseCompleted = true
-
-    // 4. החזרת תשובה לקליינט
-    return res.status(200).json({
-      message: 'Purchase completed successfully',
-      paymentId: payment._id,
-      orderId: order._id,
-      amount: payment.amount,
-      ticketIds: tickets.map((ticket) => ticket._id),
-      paymentStatus: 'success',
-      orderStatus: 'confirmed',
-    })
+    return res.status(result.statusCode).json(result.body)
   } catch (error) {
     console.error('Complete purchase error:', error)
-
-    // אם לא ידוע בוודאות האם הטרנזקציה הושלמה,
-    // לא מבצעים החזר לפני בירור
-    if (error.hasErrorLabel?.('UnknownTransactionCommitResult')) {
-      return res.status(503).json({
-        message: 'Purchase completion status is uncertain',
-      })
-    }
-
-    // אם התשלום הצליח אבל השלמת הרכישה נכשלה
-    if (paymentConfirmed && !purchaseCompleted) {
-      try {
-        const refundStatus = await refundFailedPurchase(payment, order, paymentResult)
-
-        // הרכישה כבר טופלה על ידי בקשה אחרת
-        if (refundStatus === 'not_claimed') {
-          return res.status(409).json({
-            message: 'Purchase status has changed',
-          })
-        }
-
-        return res.status(error.statusCode === 409 ? 409 : 500).json({
-          message: error.statusCode === 409 ? error.message : 'Could not complete purchase',
-          refundStatus,
-        })
-      } catch (refundError) {
-        console.error('Refund error:', refundError)
-
-        return res.status(503).json({
-          message: 'Purchase failed and refund requires verification',
-        })
-      }
-    }
-
-    // טיפול בשגיאות אחרות
-    if (error.statusCode === 409) {
-      return res.status(409).json({
-        message: error.message,
-      })
-    }
 
     return res.status(500).json({
       message: 'Error completing purchase',
     })
-  } finally {
-    // סגירת ה-session
-    if (session) {
-      await session.endSession()
-    }
   }
 }

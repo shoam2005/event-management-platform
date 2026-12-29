@@ -115,8 +115,14 @@ export async function validateCompletePurchase(body, customerId) {
     }
   }
 
-  // בדיקה שהרכישה עדיין ממתינה להשלמה
-  if (payment.status !== 'pending' || order.status !== 'pending') {
+  // בדיקה האם הרכישה ממתינה להשלמה
+  const isPending = payment.status === 'pending' && order.status === 'pending'
+
+  // בדיקה האם הרכישה כבר הושלמה
+  const isCompleted = payment.status === 'success' && order.status === 'confirmed'
+
+  // דחיית רכישות בסטטוסים אחרים
+  if (!isPending && !isCompleted) {
     return {
       valid: false,
       status: 409,
@@ -171,11 +177,7 @@ export async function calculateAmount(eventId, seatIds) {
     const price = tier.price
 
     // בדיקת תקינות האזור והמחיר
-    if (
-      !zoneCode ||
-      !Number.isFinite(price) ||
-      price <= 0
-    ) {
+    if (!zoneCode || !Number.isFinite(price) || price <= 0) {
       throw new Error('Invalid pricing tier')
     }
 

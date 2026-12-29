@@ -1,35 +1,52 @@
-
 import mongoose from 'mongoose'
 
 const orderSchema = new mongoose.Schema({
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: true,
   },
   eventId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Event',
-    required: true
+    required: true,
   },
-  seatIds: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Seat',
-    required: true
-  }],
+  seatIds: {
+    type: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Seat',
+      required: true,
+    }],
+    required: true,
+    validate: {
+      validator: function (seatIds) {
+        return (
+          seatIds.length > 0 &&
+          new Set(seatIds.map(String)).size === seatIds.length
+        )
+      },
+      message: 'Seat IDs must not be empty or duplicated',
+    },
+  },
   totalAmount: {
     type: Number,
-    required: true
+    required: true,
+    min: 0.01,
   },
   paymentId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Payment',
-    required: true
+    required: true,
+    unique: true,
   },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  }
+  status: {
+    type: String,
+    enum: ['pending', 'confirmed', 'cancelled'],
+    required: true,
+    default: 'pending',
+  },
+}, {
+  timestamps: true,
 })
 
 const Order = mongoose.model('Order', orderSchema)

@@ -6,7 +6,6 @@ import authRoutes from './routes/authRoutes.js'
 import eventRoutes from './routes/eventRoutes.js'
 import holdRoutes from './routes/holdRoutes.js'
 import seatRoutes from './routes/seatRoutes.js'
-import orderRoutes from './routes/orderRoutes.js'
 import ticketRoutes from './routes/ticketRoutes.js'
 import paymentRoutes from './routes/paymentRoutes.js'
 import cors from 'cors'
@@ -52,9 +51,6 @@ app.use('/api/holds', holdRoutes)
 
 // Seat routes
 app.use('/api/seats', seatRoutes)
-
-// Order routes
-app.use('/api/orders', orderRoutes)
 
 // Payment routes
 app.use('/api/payments', paymentRoutes)

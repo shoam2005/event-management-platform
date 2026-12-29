@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import Seat from '../models/Seat.js'
-import SeatReservation from '../models/seatReservation.js'
+import SeatReservation from '../models/SeatReservation.js'
 import Event from '../models/Event.js'
 import { buildViewableEventFilter } from '../utils/eventLifecycle.js'
 

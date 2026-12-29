@@ -1,34 +1,33 @@
+import { Routes, Route } from 'react-router-dom'
 
-import { Routes, Route } from 'react-router-dom';
+import LoginPage from './pages/LoginPage.jsx'
+import RegisterPage from './pages/RegisterPage.jsx'
+import EventSeatingPage from './pages/EventSeatingPage.jsx'
+import EventCatalogPage from './pages/EventCatalogPage.jsx'
+import EventDetailsPage from './pages/EventDetailsPage.jsx'
+import HallManagementPage from './pages/admin/HallManagementPage.jsx'
+import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
+import OrganizerDashboardPage from './pages/OrganizerDashboardPage.jsx'
+import CreateEventPage from './pages/CreateEventPage.jsx'
+import MyTicketsPage from './pages/customer/MyTicketsPage.jsx'
+import EventTicket from './pages/customer/EventTicket.jsx'
+import CheckoutPage from './pages/customer/CheckoutPage.jsx'
+import PaymentResultPage from './pages/customer/PaymentResultPage.jsx'
 
-import LoginPage from './pages/LoginPage.jsx';
-import RegisterPage from './pages/RegisterPage.jsx';
-import EventSeatingPage from './pages/EventSeatingPage.jsx';
-import EventCatalogPage from './pages/EventCatalogPage.jsx';
-import EventDetailsPage from './pages/EventDetailsPage.jsx';
-import HallManagementPage from './pages/admin/HallManagementPage.jsx';
-import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx';
-import OrganizerDashboardPage from './pages/OrganizerDashboardPage.jsx';
-import CreateEventPage from './pages/CreateEventPage.jsx';
-import MyTicketsPage from './pages/customer/MyTicketsPage.jsx';
-import EventTicket from './pages/customer/EventTicket.jsx';
+import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
+import Navbar from './components/layout/Navbar.jsx'
+import Footer from './components/layout/Footer.jsx'
+import HomePage from './pages/HomePage.jsx'
 
-import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
-import Navbar from './components/layout/Navbar.jsx';
-import Footer from './components/layout/Footer.jsx';
-import HomePage from './pages/HomePage.jsx';
-
-import './App.css';
+import './App.css'
 
 export default function App() {
   return (
     <div className="app-layout" dir="rtl">
-
       <Navbar />
 
       <main className="app-main">
         <Routes>
-
           {/* עמודים ציבוריים */}
           <Route path="/" element={<HomePage />} />
           <Route path="/events" element={<EventCatalogPage />} />
@@ -48,32 +47,24 @@ export default function App() {
 
           {/* עמודים למשתמשים מחוברים */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/events/:id" element={<EventDetailsPage />} />
 
-            <Route
-              path="/events/:id"
-              element={<EventDetailsPage />}
-            />
+            <Route path="/events/:eventId/seating" element={<EventSeatingPage />} />
 
-            <Route
-              path="/events/:eventId/seating"
-              element={<EventSeatingPage />}
-            />
+            <Route path="/seating" element={<EventSeatingPage />} />
 
-            <Route
-              path="/seating"
-              element={<EventSeatingPage />}
-            />
+            <Route path="/my-tickets" element={<MyTicketsPage />} />
 
-            <Route
-              path="/my-tickets"
-              element={<MyTicketsPage />}
-            />
+            <Route path="/my-tickets/:id" element={<EventTicket />} />
 
-            <Route
-              path="/my-tickets/:id"
-              element={<EventTicket />}
-            />
+            {/* סיכום הזמנה */}
+            <Route path="/events/:eventId/checkout" element={<CheckoutPage />} />
 
+            {/* הצלחת תשלום */}
+            <Route path="/payment/success" element={<PaymentResultPage key="success" />} />
+
+            {/* ביטול תשלום */}
+            <Route path="/payment/cancel" element={<PaymentResultPage key="cancel" cancelled />} />
           </Route>
 
           {/* עמודים למנהל המערכת */}
@@ -112,16 +103,11 @@ export default function App() {
           </Route>
 
           {/* עמוד לא קיים */}
-          <Route
-            path="*"
-            element={<h2>404 - העמוד לא נמצא</h2>}
-          />
-
+          <Route path="*" element={<h2>404 - העמוד לא נמצא</h2>} />
         </Routes>
       </main>
 
       <Footer />
-
     </div>
-  );
+  )
 }

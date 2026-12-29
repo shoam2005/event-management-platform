@@ -1,6 +1,6 @@
 
 import mongoose from "mongoose"
-import SeatReservation from "../models/seatReservation.js"
+import SeatReservation from "../models/SeatReservation.js"
 import Seat from "../models/Seat.js"
 
 export async function createHold(req, res) {
@@ -175,67 +175,5 @@ export async function createHold(req, res) {
     if (session) {
       await session.endSession()
     }
-  }
-}
-
-export async function deleteHold(req, res) {
-  try {
-    const { eventId, seatIds } = req.body
-    const customerId = req.user?.userId
-
-    if (!customerId) {
-      return res.status(401).json({
-        message: "Unauthorized",
-      })
-    }
-
-    if (
-      !eventId ||
-      !Array.isArray(seatIds) ||
-      seatIds.length === 0
-    ) {
-      return res.status(400).json({
-        message: "All fields are required",
-      })
-    }
-
-    if (
-      !mongoose.Types.ObjectId.isValid(eventId) ||
-      !mongoose.Types.ObjectId.isValid(customerId) ||
-      seatIds.some((id) => !mongoose.Types.ObjectId.isValid(id))
-    ) {
-      return res.status(400).json({
-        message: "Invalid ID format",
-      })
-    }
-
-    if (new Set(seatIds).size !== seatIds.length) {
-      return res.status(400).json({
-        message: "Duplicate seat IDs are not allowed",
-      })
-    }
-
-    const result = await SeatReservation.deleteMany({
-      seatId: { $in: seatIds },
-      eventId,
-      customerId,
-    })
-
-    if (result.deletedCount === 0) {
-      return res.status(404).json({
-        message: "No active holds found for these seats",
-      })
-    }
-
-    return res.status(200).json({
-      message: "Seat holds cancelled successfully",
-      deletedCount: result.deletedCount,
-    })
-  } catch (error) {
-    console.error("Delete hold error:", error)
-
-    return res.status(500).json({
-      message: "Server error",
-    })
   }
 }

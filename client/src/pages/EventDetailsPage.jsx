@@ -136,7 +136,8 @@ export default function EventDetailsPage() {
                     </section>
                 )}
 
-                {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה */}
+                {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה.
+                    נתוני האירוע עוברים ב-state למפת הישיבה ומשם ל-Checkout */}
                 {salesNotice ? (
                     <SalesNotice
                         salesStatus={event.salesStatus}
@@ -146,6 +147,7 @@ export default function EventDetailsPage() {
                     <Link
                         className="seating-link"
                         to={`/events/${event._id}/seating`}
+                        state={{ event }}
                     >
                         לבחירת מושבים
                         <span>←</span>

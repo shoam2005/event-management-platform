@@ -1,6 +1,9 @@
 import mongoose from 'mongoose'
 import Payment from '../models/Payment.js'
 import Order from '../models/Order.js'
+import Event from '../models/Event.js'
+import Seat from '../models/Seat.js'
+import Area from '../models/Area.js'
 import { refundGrowPayment } from './growService.js'
 
 export function validatePurchaseData(body, customerId) {
@@ -132,10 +135,75 @@ export async function validateCompletePurchase(body, customerId) {
 }
 
 export async function calculateAmount(eventId, seatIds) {
-  // TODO: חישוב מחיר לפי האזורים ומחירי האירוע
+  // 1. שליפת האירוע ומחירי האזורים
+  const event = await Event.findById(eventId)
+    .select('pricingTiers')
+    .populate({
+      path: 'pricingTiers.areaId',
+      select: 'name',
+      model: Area,
+    })
+    .lean()
 
-  // מחיר זמני לצורך בדיקות בלבד
-  return 100
+  if (!event) {
+    throw new Error('Event not found')
+  }
+
+  // 2. שליפת המושבים שנבחרו
+  const seats = await Seat.find({
+    _id: { $in: seatIds },
+    eventId,
+    isActive: true,
+  })
+    .select('zoneName')
+    .lean()
+
+  // בדיקה שכל המושבים נמצאו ושייכים לאירוע
+  if (seats.length !== seatIds.length) {
+    throw new Error('Some seats are not available')
+  }
+
+  // 3. מיפוי המחירים לפי אזורים
+  const priceByZone = new Map()
+
+  for (const tier of event.pricingTiers) {
+    const zoneCode = getZoneCode(tier.areaId?.name)
+    const price = tier.price
+
+    // בדיקת תקינות האזור והמחיר
+    if (
+      !zoneCode ||
+      !Number.isFinite(price) ||
+      price <= 0
+    ) {
+      throw new Error('Invalid pricing tier')
+    }
+
+    // מניעת מחיר כפול לאותו אזור
+    if (priceByZone.has(zoneCode)) {
+      throw new Error('Duplicate zone pricing')
+    }
+
+    priceByZone.set(zoneCode, price)
+  }
+
+  // 4. חישוב מחיר כל המושבים באגורות
+  let totalAmountInAgorot = 0
+
+  for (const seat of seats) {
+    const zoneCode = getZoneCode(seat.zoneName)
+    const price = priceByZone.get(zoneCode)
+
+    // בדיקה שהוגדר מחיר לאזור של המושב
+    if (price === undefined) {
+      throw new Error(`Missing price for zone: ${seat.zoneName}`)
+    }
+
+    totalAmountInAgorot += Math.round(price * 100)
+  }
+
+  // 5. החזרת הסכום הכולל בשקלים
+  return totalAmountInAgorot / 100
 }
 
 export async function confirmPurchaseRecords(paymentId, orderId, paymentResult, session) {
@@ -292,4 +360,16 @@ export async function refundFailedPurchase(payment, order, paymentResult) {
 
   // אם תוצאת ההחזר אינה ידועה בוודאות
   return 'refund_pending'
+}
+
+function getZoneCode(name) {
+  const normalizedName = String(name ?? '')
+    .trim()
+    .toUpperCase()
+
+  if (/^[A-E]$/.test(normalizedName)) {
+    return normalizedName
+  }
+
+  return normalizedName.match(/\bZONE\s*([A-E])\b/)?.[1]
 }

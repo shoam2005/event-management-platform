@@ -15,7 +15,8 @@ export async function requireEventOpenForSales(req, res, next) {
       return next()
     }
 
-    const event = await Event.findById(eventId).select(SALES_FIELDS)
+    // lean: בלי ברירת המחדל "draft" שממולאת באירוע ישן ללא publicationStatus
+    const event = await Event.findById(eventId).select(SALES_FIELDS).lean()
 
     if (!event) {
       return res.status(404).json({ message: 'Event not found' })

@@ -214,7 +214,11 @@ export async function lockEventForSales(eventId, session, now = new Date()) {
     },
     { $inc: { salesLockVersion: 1 } },
     { session, returnDocument: 'after', timestamps: false }
-  ).select(`${SALES_FIELDS} salesLockVersion`)
+  )
+    .select(`${SALES_FIELDS} salesLockVersion`)
+    // lean: מסמך Mongoose רגיל ממלא באירוע ישן ללא publicationStatus את
+    // ברירת המחדל "draft", ואז אירוע ישן שפורסם היה נחשב סגור למכירה
+    .lean()
 
   // בדיקה מדויקת של שעת ההתחלה (שעון ישראל). אם האירוע כבר התחיל,
   // המונה שהוגדל יבוטל יחד עם הטרנזקציה
@@ -223,6 +227,44 @@ export async function lockEventForSales(eventId, session, now = new Date()) {
   }
 
   return event
+}
+
+// נעילת האירוע למכירה בתוך הטרנזקציה, עם שגיאה מוכנה לתשובה כשהאירוע
+// אינו פתוח: 404 לאירוע שלא קיים, 409 עם salesStatus בכל מצב אחר
+// (טיוטה, ממתין לאישור, מושהה, בוטל, הסתיים או שכבר התחיל).
+// השגיאה נזרקת בתוך withTransaction ולכן הטרנזקציה כולה מבוטלת.
+// status ו-statusCode שניהם מוגדרים, כי נתיבי השריון והרכישה של הצוות
+// משתמשים כל אחד בשם אחר
+export async function lockEventForSalesOrThrow(eventId, session, now = new Date()) {
+  const event = await lockEventForSales(eventId, session, now)
+
+  if (event) {
+    return event
+  }
+
+  // קריאה בתוך אותה טרנזקציה, רק כדי לבחור הודעת שגיאה מתאימה
+  const current = await Event.findById(eventId)
+    .select(SALES_FIELDS)
+    .session(session)
+    .lean()
+
+  const salesStatus = current ? getSalesStatus(current, now) : null
+  const error = new Error(
+    !current
+      ? 'Event not found'
+      : salesStatus === 'paused'
+        ? 'Sales are paused while a cancellation request is pending'
+        : 'Event is not open for sales'
+  )
+
+  error.status = current ? 409 : 404
+  error.statusCode = error.status
+
+  if (salesStatus) {
+    error.salesStatus = salesStatus
+  }
+
+  throw error
 }
 
 // תנאי מונגו לאירוע שהמשתמש המחובר רשאי לצפות בו:

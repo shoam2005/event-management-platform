@@ -4,19 +4,46 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import SeatingMap, { buildSeatKey } from '../components/seatingMap/SeatingMap.jsx'
 import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx'
 import SalesNotice from '../components/events/SalesNotice.jsx'
-import { createSeatHold, fetchEventAvailability } from '../services/api.js'
+import { createSeatHold, fetchEventAvailability, fetchEventById } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getSalesNotice } from '../utils/eventStatus.js'
 
 export default function EventSeatingPage() {
   const { state } = useLocation()
-  const event = state?.event
   const { eventId: routeEventId } = useParams()
 
   const eventId = routeEventId || import.meta.env.VITE_DEV_EVENT_ID || ''
 
   const navigate = useNavigate()
   const { token, isAuthLoading, logout } = useAuth()
+
+  // נתוני האירוע: מהעמוד הקודם (state), או מהשרת בכניסה ישירה לכתובת
+  const [loadedEvent, setLoadedEvent] = useState(null)
+  const event =
+    state?.event ||
+    (loadedEvent && String(loadedEvent._id) === String(eventId) ? loadedEvent : null)
+
+  useEffect(() => {
+    if (state?.event || !eventId || isAuthLoading || !token) {
+      return
+    }
+
+    let ignore = false
+
+    fetchEventById(eventId, token)
+      .then((data) => {
+        if (!ignore) {
+          setLoadedEvent(data.event || null)
+        }
+      })
+      // שגיאה כאן לא חוסמת: מפת הישיבה מציגה את שגיאת הטעינה שלה,
+      // והמעבר ל-Checkout מנסה לטעון את האירוע שוב
+      .catch(() => {})
+
+    return () => {
+      ignore = true
+    }
+  }, [state?.event, eventId, isAuthLoading, token])
 
   const [areas, setAreas] = useState([])
   const [availabilitySeats, setAvailabilitySeats] = useState([])
@@ -199,10 +226,13 @@ export default function EventSeatingPage() {
 
       const result = await createSeatHold({ eventId, seatIds }, token)
 
+      // סיכום ההזמנה צריך את נתוני האירוע. אם עוד לא נטענו – טוענים עכשיו
+      const eventData = event || (await fetchEventById(eventId, token)).event
+
       navigate(`/events/${eventId}/checkout`, {
         state: {
           eventId,
-          event,
+          event: eventData,
           selectedSeats,
           reservations: result.reservations,
         },

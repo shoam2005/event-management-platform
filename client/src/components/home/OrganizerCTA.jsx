@@ -6,14 +6,16 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext.jsx';
+import { getDashboardPathByRole } from '../../utils/roleRoutes.js';
 import styles from './HomeSections.module.css';
 
 export default function OrganizerCTA() {
   const { user, isAuthenticated } = useAuth();
 
-  const canManageEvents =
-    isAuthenticated &&
-    ['admin', 'organizer'].includes(user?.role);
+  // לוח הבקרה לפי תפקיד: מפיק → /organizer, מנהל → /admin
+  const dashboardPath = isAuthenticated
+    ? getDashboardPathByRole(user?.role)
+    : null;
 
   return (
     <section className={styles.organizer}>
@@ -31,9 +33,9 @@ export default function OrganizerCTA() {
         </div>
       </div>
 
-      {canManageEvents ? (
+      {dashboardPath ? (
         <Link
-          to="/organizer"
+          to={dashboardPath}
           className={styles.organizerButton}
         >
           ללוח הבקרה
@@ -41,7 +43,7 @@ export default function OrganizerCTA() {
         </Link>
       ) : !isAuthenticated ? (
         <Link
-          to="/login"
+          to="/organizer/login"
           className={styles.organizerButton}
         >
           התחברות לחשבון

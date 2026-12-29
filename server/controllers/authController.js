@@ -2,7 +2,9 @@ import User from '../models/User.js'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
-export const register = async (req, res) => {
+// Shared registration logic. The role is decided only by the server
+// (by the route that calls this function) and never taken from req.body.
+const registerWithRole = async (req, res, role) => {
   try {
     const { firstName, lastName, email, password, phone } = req.body
 
@@ -40,6 +42,7 @@ export const register = async (req, res) => {
       email: normalizedEmail,
       password: hashedPassword,
       phone,
+      role,
     })
 
     // Return the user without the password
@@ -64,6 +67,13 @@ export const register = async (req, res) => {
     })
   }
 }
+
+// Customer registration (existing route, same behavior as before)
+export const register = (req, res) => registerWithRole(req, res, 'customer')
+
+// Organizer registration. There is intentionally no route for admin registration.
+export const registerOrganizer = (req, res) =>
+  registerWithRole(req, res, 'organizer')
 
 export const login = async (req, res) => {
   try {

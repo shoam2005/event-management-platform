@@ -3,12 +3,13 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom'
 
 import SeatingMap, { buildSeatKey } from '../components/seatingMap/SeatingMap.jsx'
 import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx'
-import { createSeatHold, fetchEventAvailability } from '../services/api.js'
+import SalesNotice from '../components/events/SalesNotice.jsx'
+import { createSeatHold, fetchEventAvailability, fetchEventById } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { getSalesNotice } from '../utils/eventStatus.js'
 
 export default function EventSeatingPage() {
   const { state } = useLocation()
-  const event = state?.event
   const { eventId: routeEventId } = useParams()
 
   const eventId = routeEventId || import.meta.env.VITE_DEV_EVENT_ID || ''
@@ -16,9 +17,41 @@ export default function EventSeatingPage() {
   const navigate = useNavigate()
   const { token, isAuthLoading, logout } = useAuth()
 
+  // נתוני האירוע: מהעמוד הקודם (state), או מהשרת בכניסה ישירה לכתובת
+  const [loadedEvent, setLoadedEvent] = useState(null)
+  const event =
+    state?.event ||
+    (loadedEvent && String(loadedEvent._id) === String(eventId) ? loadedEvent : null)
+
+  useEffect(() => {
+    if (state?.event || !eventId || isAuthLoading || !token) {
+      return
+    }
+
+    let ignore = false
+
+    fetchEventById(eventId, token)
+      .then((data) => {
+        if (!ignore) {
+          setLoadedEvent(data.event || null)
+        }
+      })
+      // שגיאה כאן לא חוסמת: מפת הישיבה מציגה את שגיאת הטעינה שלה,
+      // והמעבר ל-Checkout מנסה לטעון את האירוע שוב
+      .catch(() => {})
+
+    return () => {
+      ignore = true
+    }
+  }, [state?.event, eventId, isAuthLoading, token])
+
   const [areas, setAreas] = useState([])
   const [availabilitySeats, setAvailabilitySeats] = useState([])
   const [pricingTiers, setPricingTiers] = useState([])
+
+  // מצב המכירה ומצב הפרסום מהשרת (salesStatus מחושב בשעון ישראל)
+  const [salesStatus, setSalesStatus] = useState(null);
+  const [publicationStatus, setPublicationStatus] = useState(null);
 
   // המושבים שהמשתמש בחר — בצד הלקוח בלבד
   const [selectedSeats, setSelectedSeats] = useState([])
@@ -44,6 +77,8 @@ export default function EventSeatingPage() {
       setAreas(data.areas || [])
       setAvailabilitySeats(data.seats || [])
       setPricingTiers(data.pricingTiers || [])
+      setSalesStatus(data.salesStatus || null)
+      setPublicationStatus(data.publicationStatus || null)
     } catch (err) {
       if (err.status === 401) {
         logout()
@@ -127,10 +162,20 @@ export default function EventSeatingPage() {
     return map
   }, [pricingTiers])
 
+  // בחירת מושבים ומעבר לסיכום ההזמנה – רק כשהאירוע פתוח למכירה.
+  // השרת חוסם בנפרד גם יצירת שריון לאירוע שאינו פתוח (requireEventOpenForSales)
+  const isOpenForSales = salesStatus === 'open';
+  const salesNotice = getSalesNotice(salesStatus, publicationStatus);
+
+  // במכירה מושהית ובתצוגה מקדימה המפה מוצגת לצפייה בלבד.
+  // באירוע שבוטל או שהמכירה שלו הסתיימה – מוצגת רק ההודעה
+  const showMap =
+    !salesNotice || salesNotice.kind === 'paused' || salesNotice.kind === 'unpublished';
+
   // בחירה או ביטול בחירה של מושב
   const handleToggleSeat = useCallback(
     (seat) => {
-      if (!seat.seatId) return
+      if (!isOpenForSales || !seat.seatId) return
 
       const key = buildSeatKey(seat.zoneName, seat.rowNumber, seat.seatNumber)
 
@@ -164,7 +209,7 @@ export default function EventSeatingPage() {
         ]
       })
     },
-    [priceByZone, seatMetaByKey],
+    [isOpenForSales, priceByZone, seatMetaByKey],
   )
 
   // הסרת מושב מתוך סל הבחירה
@@ -172,19 +217,22 @@ export default function EventSeatingPage() {
     setSelectedSeats((prev) => prev.filter((seat) => seat.seatId !== seatId))
   }
 
-  // נעילת המושבים ומעבר לסיכום ההזמנה
+  // נעילת המושבים ומעבר לסיכום ההזמנה – רק כשהאירוע פתוח למכירה
   const handleProceedToCheckout = async () => {
-    if (!selectedSeats.length) return
+    if (!isOpenForSales || !selectedSeats.length) return
 
     try {
       const seatIds = selectedSeats.map((seat) => seat.seatId)
 
       const result = await createSeatHold({ eventId, seatIds }, token)
 
+      // סיכום ההזמנה צריך את נתוני האירוע. אם עוד לא נטענו – טוענים עכשיו
+      const eventData = event || (await fetchEventById(eventId, token)).event
+
       navigate(`/events/${eventId}/checkout`, {
         state: {
           eventId,
-          event,
+          event: eventData,
           selectedSeats,
           reservations: result.reservations,
         },
@@ -197,23 +245,36 @@ export default function EventSeatingPage() {
 
   return (
     <section style={{ paddingBottom: 180 }}>
-      <SeatingMap
-        areas={areas}
-        priceByZone={priceByZone}
-        occupiedSeats={occupiedSeats}
-        heldSeats={heldSeats}
-        selectedSeats={selectedSeats}
-        seatMetaByKey={seatMetaByKey}
-        onToggleSeat={handleToggleSeat}
-        isLoading={isLoading}
-        error={error}
-      />
+      {/* הודעה כשהאירוע אינו פתוח למכירה (מושהה, בוטל, הסתיים או טרם פורסם) */}
+      {!isLoading && !error && (
+        <SalesNotice
+          salesStatus={salesStatus}
+          publicationStatus={publicationStatus}
+        />
+      )}
 
-      <SelectedSeatsSummary
-        selectedSeats={selectedSeats}
-        onRemoveSeat={handleRemoveSeat}
-        onProceedToCheckout={handleProceedToCheckout}
-      />
+      {(isLoading || error || showMap) && (
+        <SeatingMap
+          areas={areas}
+          priceByZone={priceByZone}
+          occupiedSeats={occupiedSeats}
+          heldSeats={heldSeats}
+          selectedSeats={selectedSeats}
+          seatMetaByKey={seatMetaByKey}
+          onToggleSeat={handleToggleSeat}
+          isLoading={isLoading}
+          error={error}
+        />
+      )}
+
+      {/* סיכום הבחירה והמעבר לסיכום ההזמנה – רק כשהאירוע פתוח למכירה */}
+      {isOpenForSales && (
+        <SelectedSeatsSummary
+          selectedSeats={selectedSeats}
+          onRemoveSeat={handleRemoveSeat}
+          onProceedToCheckout={handleProceedToCheckout}
+        />
+      )}
     </section>
   )
 }

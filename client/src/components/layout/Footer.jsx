@@ -3,11 +3,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { Ticket } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext.jsx';
+import { getDashboardPathByRole } from '../../utils/roleRoutes.js';
 import styles from './Footer.module.css';
 
 export default function Footer() {
   const { isAuthenticated, isAuthLoading, user } = useAuth();
   const location = useLocation();
+
+  // לוח הבקרה לפי תפקיד (מפיק → /organizer, מנהל → /admin)
+  const dashboardPath = getDashboardPathByRole(user?.role);
 
   return (
     <footer className={styles.footer}>
@@ -49,8 +53,8 @@ export default function Footer() {
                   הכרטיסים שלי
                 </Link>
 
-                {['admin', 'organizer'].includes(user?.role) && (
-                  <Link to="/organizer">
+                {dashboardPath && (
+                  <Link to={dashboardPath}>
                     לוח הבקרה
                   </Link>
                 )}

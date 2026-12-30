@@ -89,19 +89,17 @@ function getDeadline(reservations) {
 
   return Math.min(
     ...reservations.map((reservation) =>
-      new Date(reservation.expiresAt?.$date ?? reservation.expiresAt).getTime()
-    )
+      new Date(reservation.expiresAt?.$date ?? reservation.expiresAt).getTime(),
+    ),
   )
 }
 
 // חישוב מקומי של הזמן שנותר, ללא בקשה נוספת לשרת
 function getRemainingSeconds(deadline) {
-  return Number.isFinite(deadline)
-    ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
-    : 0
+  return Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0
 }
 
-export default function CheckoutPage({ onBack } = {}) {
+export default function CheckoutPage() {
   const { eventId } = useParams()
   const { state } = useLocation()
   const navigate = useNavigate()
@@ -116,9 +114,7 @@ export default function CheckoutPage({ onBack } = {}) {
   // זמן התפוגה נקבע בשרת; הטיימר המקומי מתחיל מהזמן שנותר בפועל
   const deadline = getDeadline(reservations)
 
-  const [remainingSeconds, setRemainingSeconds] = useState(
-    () => getRemainingSeconds(deadline)
-  )
+  const [remainingSeconds, setRemainingSeconds] = useState(() => getRemainingSeconds(deadline))
 
   const [isRenewing, setIsRenewing] = useState(false)
   const [renewError, setRenewError] = useState('')
@@ -169,7 +165,6 @@ export default function CheckoutPage({ onBack } = {}) {
 
     try {
       const seatIds = selectedSeats.map((seat) => seat.seatId)
-
       const result = await createSeatHold({ eventId, seatIds }, token)
 
       if (
@@ -209,11 +204,11 @@ export default function CheckoutPage({ onBack } = {}) {
     }
   }
 
-  // חזרה למפת הישיבה
+  // חזרה למפת הישיבה עם המושבים שנבחרו
   const handleBackToSeating = () => {
     navigate(`/events/${eventId}/seating`, {
       replace: true,
-      state: { event },
+      state: { event, selectedSeats },
     })
   }
 
@@ -251,7 +246,7 @@ export default function CheckoutPage({ onBack } = {}) {
             eventId,
             paymentId: result.paymentId,
             orderId: result.orderId,
-          })
+          }),
         )
       } catch (storageError) {
         console.warn('Could not store pending purchase:', storageError)
@@ -460,7 +455,6 @@ export default function CheckoutPage({ onBack } = {}) {
 
             <div className="checkout-total">
               <span>סה״כ לתשלום</span>
-
               <Price value={totalPrice} className="checkout-total-value" />
             </div>
 
@@ -484,8 +478,8 @@ export default function CheckoutPage({ onBack } = {}) {
               <button
                 type="button"
                 className="checkout-button checkout-button-secondary"
-                onClick={onBack}
-                disabled={!onBack || isPurchasing}
+                onClick={handleBackToSeating}
+                disabled={isPurchasing || isRenewing}
               >
                 <ArrowRight />
                 חזרה לבחירת מושבים

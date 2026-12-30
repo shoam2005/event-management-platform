@@ -6,9 +6,72 @@ import SelectedSeatsSummary from '../components/seating/SelectedSeatsSummary.jsx
 import { createSeatHold, fetchEventAvailability } from '../services/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
 
+// חילוץ אות האזור מתוך השם
+function getZoneCode(name) {
+  const normalizedName = String(name ?? '')
+    .trim()
+    .toUpperCase()
+
+  if (/^[A-E]$/.test(normalizedName)) {
+    return normalizedName
+  }
+
+  return normalizedName.match(/\bZONE\s*([A-E])\b/)?.[1]
+}
+
+// מיפוי מחירים לפי אות האזור
+function buildPriceByZone(pricingTiers) {
+  const map = new Map()
+
+  for (const tier of pricingTiers) {
+    const zoneName = tier.areaId?.name || tier.zoneName || tier.area
+
+    const zoneCode = getZoneCode(zoneName)
+    const price = Number(tier.price)
+
+    if (
+      zoneCode &&
+      tier.price != null &&
+      tier.price !== '' &&
+      Number.isFinite(price) &&
+      price >= 0
+    ) {
+      map.set(zoneCode, price)
+    }
+  }
+
+  return map
+}
+
+// בדיקה האם המושב נעול עבור המשתמש הנוכחי
+function isOwnHold(seat) {
+  return seat.status === 'held' && seat.isHeldByMe === true
+}
+
+// בדיקה האם המשתמש יכול לבחור את המושב
+function canSelectSeat(seat) {
+  return seat.status === 'available' || isOwnHold(seat)
+}
+
+// יצירת אובייקט של מושב נבחר
+function buildSelectedSeat(seat, priceByZone) {
+  return {
+    key: buildSeatKey(seat.zoneName, seat.rowNumber, seat.seatNumber),
+    seatId: seat.seatId,
+    zoneName: seat.zoneName,
+    rowNumber: seat.rowNumber,
+    seatNumber: seat.seatNumber,
+    isAccessible: seat.isAccessible,
+    price: priceByZone.get(getZoneCode(seat.zoneName)) ?? null,
+  }
+}
+
 export default function EventSeatingPage() {
   const { state } = useLocation()
+
   const event = state?.event
+  const previousSelectedSeats = state?.selectedSeats
+
   const { eventId: routeEventId } = useParams()
 
   const eventId = routeEventId || import.meta.env.VITE_DEV_EVENT_ID || ''
@@ -20,59 +83,91 @@ export default function EventSeatingPage() {
   const [availabilitySeats, setAvailabilitySeats] = useState([])
   const [pricingTiers, setPricingTiers] = useState([])
 
-  // המושבים שהמשתמש בחר — בצד הלקוח בלבד
   const [selectedSeats, setSelectedSeats] = useState([])
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
 
   // טעינת מבנה האולם וזמינות המושבים
-  const loadAvailability = useCallback(async () => {
-    if (isAuthLoading || !token) return
+  const loadAvailability = useCallback(
+    async (restoreSelection = false) => {
+      if (isAuthLoading || !token) return
 
-    if (!eventId) {
-      setError('חסר מזהה אירוע')
-      setIsLoading(false)
-      return
-    }
-
-    setError(null)
-
-    try {
-      const data = await fetchEventAvailability(eventId, token)
-
-      setAreas(data.areas || [])
-      setAvailabilitySeats(data.seats || [])
-      setPricingTiers(data.pricingTiers || [])
-    } catch (err) {
-      if (err.status === 401) {
-        logout()
+      if (!eventId) {
+        setError('חסר מזהה אירוע')
+        setIsLoading(false)
         return
       }
 
-      setError(err.message || 'שגיאה בטעינת מפת הישיבה')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [eventId, token, isAuthLoading, logout])
+      setError(null)
 
-  // טעינה ראשונית ואיפוס הבחירה במעבר לאירוע אחר
+      try {
+        const data = await fetchEventAvailability(eventId, token)
+
+        const seats = data.seats || []
+        const tiers = data.pricingTiers || []
+        const prices = buildPriceByZone(tiers)
+
+        setAreas(data.areas || [])
+        setAvailabilitySeats(seats)
+        setPricingTiers(tiers)
+
+        // שחזור הבחירה בהתאם לזמינות העדכנית מהשרת
+        setSelectedSeats((prev) => {
+          let wantedSeatIds
+
+          if (restoreSelection) {
+            if (Array.isArray(previousSelectedSeats)) {
+              // חזרה מסיכום ההזמנה עם הבחירה הקודמת
+              wantedSeatIds = new Set(previousSelectedSeats.map((seat) => String(seat.seatId)))
+            } else {
+              // כניסה חדשה - הצגת הנעילות של המשתמש
+              wantedSeatIds = new Set(seats.filter(isOwnHold).map((seat) => String(seat.seatId)))
+            }
+          } else {
+            // שמירת הבחירה המקומית בעדכון זמינות
+            wantedSeatIds = new Set(prev.map((seat) => String(seat.seatId)))
+          }
+
+          return seats
+            .filter((seat) => wantedSeatIds.has(String(seat.seatId)) && canSelectSeat(seat))
+            .map((seat) => buildSelectedSeat(seat, prices))
+        })
+      } catch (err) {
+        if (err.status === 401) {
+          logout()
+          return
+        }
+
+        setError(err.message || 'שגיאה בטעינת מפת הישיבה')
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [eventId, token, isAuthLoading, logout, previousSelectedSeats],
+  )
+
+  // טעינה ראשונית ושחזור הבחירה
   useEffect(() => {
     if (isAuthLoading || !token) return
 
     setSelectedSeats([])
     setIsLoading(true)
-    loadAvailability()
+    loadAvailability(true)
   }, [loadAvailability, isAuthLoading, token])
 
-  // מיפוי נתוני המושבים לפי מפתח ייחודי
+  // מיפוי נתוני המושבים
   const seatMetaByKey = useMemo(() => {
     const map = {}
 
     for (const seat of availabilitySeats) {
       const key = buildSeatKey(seat.zoneName, seat.rowNumber, seat.seatNumber)
 
-      map[key] = seat
+      // נעילות של המשתמש זמינות לבחירה עבורו
+      map[key] = {
+        ...seat,
+        status: isOwnHold(seat) ? 'available' : seat.status,
+      }
     }
 
     return map
@@ -84,48 +179,14 @@ export default function EventSeatingPage() {
     [availabilitySeats],
   )
 
-  // מושבים שנעולים זמנית בשרת
+  // הצגת נעילות של משתמשים אחרים בלבד
   const heldSeats = useMemo(
-    () => availabilitySeats.filter((seat) => seat.status === 'held'),
+    () => availabilitySeats.filter((seat) => seat.status === 'held' && !isOwnHold(seat)),
     [availabilitySeats],
   )
 
-  // חילוץ אות האזור מתוך השם
-  const getZoneCode = (name) => {
-    const normalizedName = String(name ?? '')
-      .trim()
-      .toUpperCase()
-
-    if (/^[A-E]$/.test(normalizedName)) {
-      return normalizedName
-    }
-
-    return normalizedName.match(/\bZONE\s*([A-E])\b/)?.[1]
-  }
-
-  // מיפוי מחירים לפי אות האזור
-  const priceByZone = useMemo(() => {
-    const map = new Map()
-
-    for (const tier of pricingTiers) {
-      const zoneName = tier.areaId?.name || tier.zoneName || tier.area
-
-      const zoneCode = getZoneCode(zoneName)
-      const price = Number(tier.price)
-
-      if (
-        zoneCode &&
-        tier.price != null &&
-        tier.price !== '' &&
-        Number.isFinite(price) &&
-        price >= 0
-      ) {
-        map.set(zoneCode, price)
-      }
-    }
-
-    return map
-  }, [pricingTiers])
+  // מחירים לפי אזורים
+  const priceByZone = useMemo(() => buildPriceByZone(pricingTiers), [pricingTiers])
 
   // בחירה או ביטול בחירה של מושב
   const handleToggleSeat = useCallback(
@@ -139,29 +200,17 @@ export default function EventSeatingPage() {
       setSelectedSeats((prev) => {
         const alreadySelected = prev.some((s) => s.seatId === seat.seatId)
 
-        // אם המושב כבר נבחר — הסרה מהרשימה
+        // הסרת מושב מהבחירה המקומית בלבד
         if (alreadySelected) {
           return prev.filter((s) => s.seatId !== seat.seatId)
         }
 
-        // מניעת בחירה במושב שאינו פנוי
+        // מניעת בחירת מושב שאינו זמין
         if (!meta || meta.status !== 'available') {
           return prev
         }
 
-        // הוספת המושב לרשימה המקומית
-        return [
-          ...prev,
-          {
-            key,
-            seatId: seat.seatId,
-            zoneName: seat.zoneName,
-            rowNumber: seat.rowNumber,
-            seatNumber: seat.seatNumber,
-            isAccessible: seat.isAccessible,
-            price: priceByZone.get(getZoneCode(seat.zoneName)) ?? null,
-          },
-        ]
+        return [...prev, buildSelectedSeat(meta, priceByZone)]
       })
     },
     [priceByZone, seatMetaByKey],
@@ -177,9 +226,17 @@ export default function EventSeatingPage() {
     if (!selectedSeats.length) return
 
     try {
-      const seatIds = selectedSeats.map((seat) => seat.seatId)
+      // המושבים שהמשתמש בחר
+      const seatIds = selectedSeats.map((seat) => String(seat.seatId))
 
-      const result = await createSeatHold({ eventId, seatIds }, token)
+      const selectedIds = new Set(seatIds)
+
+      // מושבים שהיו נעולים עבור המשתמש אך הוסרו מהבחירה
+      const releaseSeatIds = availabilitySeats
+        .filter((seat) => isOwnHold(seat) && !selectedIds.has(String(seat.seatId)))
+        .map((seat) => String(seat.seatId))
+
+      const result = await createSeatHold({ eventId, seatIds, releaseSeatIds }, token)
 
       navigate(`/events/${eventId}/checkout`, {
         state: {

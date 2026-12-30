@@ -119,10 +119,11 @@ export const getEventById = async (req, res, next) => {
   }
 };
 
-// שליפת זמינות מושבים בזמן אמת לאירוע (כולל seatId ונעילות פעילות)
+// שליפת זמינות מושבים בזמן אמת לאירוע
 export const getEventAvailability = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const customerId = req.user?.userId;
 
     // בדיקת תקינות מזהה האירוע
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -153,7 +154,7 @@ export const getEventAvailability = async (req, res, next) => {
 
     const now = new Date();
 
-    // שליפת המושבים והשמירות הפעילות במקביל
+    // שליפת המושבים והנעילות הפעילות במקביל
     const [seats, activeHolds] = await Promise.all([
       Seat.find({ eventId: id }).lean(),
 
@@ -163,7 +164,7 @@ export const getEventAvailability = async (req, res, next) => {
       }).lean(),
     ]);
 
-    // מיפוי שמירות לפי מזהה מושב
+    // מיפוי נעילות לפי מזהה מושב
     const holdBySeatId = new Map(
       activeHolds.map((hold) => [
         String(hold.seatId),
@@ -181,6 +182,13 @@ export const getEventAvailability = async (req, res, next) => {
           ? "held"
           : "available";
 
+      // בדיקה האם המושב נעול עבור המשתמש המחובר
+      const isHeldByMe = Boolean(
+        status === "held" &&
+        customerId &&
+        String(hold.customerId) === String(customerId)
+      );
+
       return {
         seatId: String(seat._id),
         zoneName: seat.zoneName,
@@ -189,6 +197,7 @@ export const getEventAvailability = async (req, res, next) => {
         seatType: seat.seatType,
         isAccessible: seat.seatType === "accessible",
         status,
+        isHeldByMe,
         holdId: hold ? String(hold._id) : null,
         holdExpiresAt: hold ? hold.expiresAt : null,
         heldByCustomerId: hold

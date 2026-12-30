@@ -4,6 +4,8 @@ import mongoose from 'mongoose'
 import Payment from '../models/Payment.js'
 import Order from '../models/Order.js'
 import User from '../models/User.js'
+import Seat from '../models/Seat.js'
+import SeatReservation from '../models/SeatReservation.js'
 
 // services
 import {
@@ -33,7 +35,7 @@ export async function createPurchase(req, res) {
 
     const { customerId, eventId, seatIds } = validation.data
 
-    // 2. בדיקת תוקף נעילות המושבים
+    // 2. בדיקה ראשונית של תוקף נעילות המושבים
     const areSeatsReserved = await validateSeatReservations({
       eventId,
       customerId,
@@ -77,13 +79,59 @@ export async function createPurchase(req, res) {
       })
     }
 
-    // 4. יצירת תשלום והזמנה בטרנזקציה
+    // 4. חידוש נעילות ויצירת תשלום והזמנה בטרנזקציה
     let payment
     let order
 
     session = await mongoose.startSession()
 
     await session.withTransaction(async () => {
+      // בדיקת זמינות המושבים ומניעת התנגשות עם רכישה מקבילה
+      const seatsUpdate = await Seat.updateMany(
+        {
+          _id: { $in: seatIds },
+          eventId,
+          isActive: true,
+        },
+        {
+          $inc: { __v: 1 },
+        },
+        { session },
+      )
+
+      if (seatsUpdate.matchedCount !== seatIds.length) {
+        const error = new Error('Not all seats are available')
+        error.statusCode = 409
+        throw error
+      }
+
+      // הארכת הנעילות ל-11 דקות לפני המעבר לתשלום
+      const now = new Date()
+
+      const expiresAt = new Date(now.getTime() + 11 * 60 * 1000)
+
+      // חידוש נעילות תקפות של הלקוח בלבד
+      const reservationUpdate = await SeatReservation.updateMany(
+        {
+          eventId,
+          customerId,
+          seatId: { $in: seatIds },
+          expiresAt: { $gt: now },
+        },
+        {
+          $max: { expiresAt },
+        },
+        { session },
+      )
+
+      // וידוא שכל המושבים עדיין נעולים עבור הלקוח
+      if (reservationUpdate.matchedCount !== seatIds.length) {
+        const error = new Error('Seat reservations are invalid or expired')
+
+        error.statusCode = 409
+        throw error
+      }
+
       // יצירת תשלום ראשוני
       payment = await createPayment(amount, session)
 
@@ -110,15 +158,25 @@ export async function createPurchase(req, res) {
       await session.withTransaction(async () => {
         // עדכון סטטוס התשלום
         const paymentUpdate = await Payment.updateOne(
-          { _id: payment._id, status: 'pending' },
-          { $set: { status: 'failed' } },
+          {
+            _id: payment._id,
+            status: 'pending',
+          },
+          {
+            $set: { status: 'failed' },
+          },
           { session },
         )
 
         // עדכון סטטוס ההזמנה
         const orderUpdate = await Order.updateOne(
-          { _id: order._id, status: 'pending' },
-          { $set: { status: 'cancelled' } },
+          {
+            _id: order._id,
+            status: 'pending',
+          },
+          {
+            $set: { status: 'cancelled' },
+          },
           { session },
         )
 
@@ -159,6 +217,13 @@ export async function createPurchase(req, res) {
   } catch (error) {
     console.error('Create purchase error:', error)
     console.error('Error cause:', error.cause)
+
+    // טיפול במושבים או בנעילות שאינם זמינים
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        message: error.message,
+      })
+    }
 
     return res.status(500).json({
       message: 'Error creating purchase',

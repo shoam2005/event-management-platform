@@ -3,10 +3,12 @@ import Payment from '../models/Payment.js'
 import Order from '../models/Order.js'
 import Ticket from '../models/Ticket.js'
 
-import { confirmPurchaseRecords, refundFailedPurchase } from './paymentService.js'
+import {
+  confirmPurchaseRecords,
+  refundFailedPurchase,
+} from './paymentService.js'
 
-import { validateSeatReservations, updateSeatsAvailability } from './seatService.js'
-
+import { updateSeatsAvailability } from './seatService.js'
 import { deleteHold } from './holdService.js'
 import { createTickets } from './ticketService.js'
 
@@ -29,12 +31,16 @@ function successResult(payment, order, tickets) {
 // בדיקה האם הרכישה כבר הושלמה
 async function getCompletedPurchase(paymentId, orderId) {
   const payment = await Payment.findById(paymentId)
+
   const order = await Order.findOne({
     _id: orderId,
     paymentId,
   })
 
-  if (payment?.status !== 'success' || order?.status !== 'confirmed') {
+  if (
+    payment?.status !== 'success' ||
+    order?.status !== 'confirmed'
+  ) {
     return null
   }
 
@@ -53,17 +59,27 @@ async function getCompletedPurchase(paymentId, orderId) {
 }
 
 // השלמת רכישה לאחר אימות התשלום
-export async function completePurchaseFlow(payment, order, paymentResult) {
+export async function completePurchaseFlow(
+  payment,
+  order,
+  paymentResult,
+) {
   let session
 
   // מניעת השלמה כפולה של אותה רכישה
-  const existingResult = await getCompletedPurchase(payment._id, order._id)
+  const existingResult = await getCompletedPurchase(
+    payment._id,
+    order._id,
+  )
 
   if (existingResult) {
     return existingResult
   }
 
-  if (payment.status !== 'pending' || order.status !== 'pending') {
+  if (
+    payment.status !== 'pending' ||
+    order.status !== 'pending'
+  ) {
     return {
       statusCode: 409,
       body: {
@@ -116,31 +132,20 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
     let tickets
 
     await session.withTransaction(async () => {
-      // בדיקת תוקף נעילות המושבים
-      const areSeatsReserved = await validateSeatReservations(
-        {
-          eventId: order.eventId,
-          customerId: order.customerId,
-          seatIds: order.seatIds,
-        },
+      // עדכון התשלום וההזמנה
+      await confirmPurchaseRecords(
+        payment._id,
+        order._id,
+        paymentResult,
         session,
       )
 
-      if (!areSeatsReserved) {
-        const error = new Error('Seat reservations are invalid or expired')
-
-        error.statusCode = 409
-        throw error
-      }
-
-      // עדכון התשלום וההזמנה
-      await confirmPurchaseRecords(payment._id, order._id, paymentResult, session)
-
-      // סימון המושבים כתפוסים
+      // בדיקת זמינות המושבים וסימונם כתפוסים
+      // ניתן להשלים רכישה גם אם פג תוקף הנעילות
       await updateSeatsAvailability(order, session)
 
-      // מחיקת נעילות המושבים
-      const deletedHolds = await deleteHold(
+      // מחיקת נעילות הלקוח, אם הן עדיין קיימות
+      await deleteHold(
         {
           eventId: order.eventId,
           customerId: order.customerId,
@@ -148,10 +153,6 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
         },
         session,
       )
-
-      if (deletedHolds.deletedCount !== order.seatIds.length) {
-        throw new Error('Could not delete all seat reservations')
-      }
 
       // יצירת הכרטיסים
       tickets = await createTickets(order, session)
@@ -162,6 +163,7 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
     })
 
     return successResult(payment, order, tickets)
+
   } catch (error) {
     console.error('Complete purchase error:', error)
 
@@ -176,7 +178,10 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
     }
 
     // בדיקה אם בקשה מקבילה כבר השלימה את הרכישה
-    const completed = await getCompletedPurchase(payment._id, order._id)
+    const completed = await getCompletedPurchase(
+      payment._id,
+      order._id,
+    )
 
     if (completed) {
       return completed
@@ -184,10 +189,17 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
 
     // ניסיון להחזיר את הכסף
     try {
-      const refundStatus = await refundFailedPurchase(payment, order, paymentResult)
+      const refundStatus = await refundFailedPurchase(
+        payment,
+        order,
+        paymentResult,
+      )
 
       if (refundStatus === 'not_claimed') {
-        const completed = await getCompletedPurchase(payment._id, order._id)
+        const completed = await getCompletedPurchase(
+          payment._id,
+          order._id,
+        )
 
         if (completed) {
           return completed
@@ -204,10 +216,14 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
       return {
         statusCode: error.statusCode === 409 ? 409 : 500,
         body: {
-          message: error.statusCode === 409 ? error.message : 'Could not complete purchase',
+          message:
+            error.statusCode === 409
+              ? error.message
+              : 'Could not complete purchase',
           refundStatus,
         },
       }
+
     } catch (refundError) {
       console.error('Refund error:', refundError)
 
@@ -218,6 +234,7 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
         },
       }
     }
+
   } finally {
     if (session) {
       await session.endSession()

@@ -2,6 +2,8 @@ import { useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { fetchEventById } from "../services/api.js";
+import SalesNotice from "../components/events/SalesNotice.jsx";
+import { getSalesNotice } from "../utils/eventStatus.js";
 import "./EventDetailsPage.css";
 
 export default function EventDetailsPage() {
@@ -72,6 +74,10 @@ export default function EventDetailsPage() {
         return <p className="details-message">האירוע לא נמצא.</p>;
     }
 
+    // אירוע שאינו פתוח למכירה: מציגים הודעה במקום הקישור לבחירת מושבים
+    // (ההודעות משותפות למפת הישיבה – utils/eventStatus.js)
+    const salesNotice = getSalesNotice(event.salesStatus, event.publicationStatus);
+
     return (
         <div className="event-details-page">
             <div className="details-image">
@@ -130,15 +136,23 @@ export default function EventDetailsPage() {
                     </section>
                 )}
 
-                {/* מעבר למפת הישיבה של האירוע */}
-                <Link
-                    className="seating-link"
-                    to={`/events/${event._id}/seating`}
-                    state={{ event }}
-                >
-                    לבחירת מושבים
-                    <span>←</span>
-                </Link>
+                {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה.
+                    נתוני האירוע עוברים ב-state למפת הישיבה ומשם ל-Checkout */}
+                {salesNotice ? (
+                    <SalesNotice
+                        salesStatus={event.salesStatus}
+                        publicationStatus={event.publicationStatus}
+                    />
+                ) : (
+                    <Link
+                        className="seating-link"
+                        to={`/events/${event._id}/seating`}
+                        state={{ event }}
+                    >
+                        לבחירת מושבים
+                        <span>←</span>
+                    </Link>
+                )}
 
                 {/* חזרה לקטלוג האירועים */}
                 <Link className="back-link" to="/events">

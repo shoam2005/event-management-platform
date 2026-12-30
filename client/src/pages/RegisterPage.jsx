@@ -4,7 +4,38 @@ import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { apiRequest } from '../services/api.js'
 import './RegisterPage.css'
 
-export default function RegisterPage() {
+// ההגדרות של כל סוג הרשמה. התפקיד עצמו נקבע בשרת לפי הנתיב, לא בטופס
+const REGISTER_CONFIG = {
+  customer: {
+    endpoint: '/auth/register',
+    title: 'יצירת חשבון',
+    subtitle: 'הצטרפי אלינו והתחילי לגלות אירועים',
+    loginPrompt: 'כבר יש לך חשבון?',
+    loginPath: '/login',
+  },
+  organizer: {
+    endpoint: '/auth/register/organizer',
+    title: 'הרשמת מפיק',
+    subtitle: 'פתיחת חשבון מפיק ליצירה וניהול של אירועים',
+    loginPrompt: 'כבר יש לך חשבון מפיק?',
+    loginPath: '/organizer/login',
+  },
+}
+
+// הודעת שגיאה ברורה בעברית לפי קוד התשובה מהשרת
+function getRegisterErrorMessage(err) {
+  if (err.status === 409) {
+    return 'כתובת האימייל כבר רשומה במערכת'
+  }
+  if (err.status === 400) {
+    return 'יש למלא את כל השדות. הסיסמה חייבת להכיל לפחות 6 תווים'
+  }
+  return 'ההרשמה נכשלה. נסו שוב בעוד רגע'
+}
+
+export default function RegisterPage({ variant = 'customer' }) {
+    const config = REGISTER_CONFIG[variant] || REGISTER_CONFIG.customer
+
     // ניהול פרטי ההרשמה והודעות המערכת
     const [formData, setFormData] = useState({
         firstName: '',
@@ -38,17 +69,19 @@ export default function RegisterPage() {
         setIsSubmitting(true)
 
         try {
-            await apiRequest('/auth/register', {
+            await apiRequest(config.endpoint, {
                 method: 'POST',
                 body: formData,
             })
 
-            navigate('/login', {
-                state: { from },
+            // מעבר לדף ההתחברות המתאים עם הודעת הצלחה,
+            // תוך שמירת כתובת היעד המקורית (from) לאחר ההתחברות
+            navigate(config.loginPath, {
+                state: { registered: true, from },
                 replace: true,
             })
         } catch (err) {
-            setError(err.message || 'ההרשמה נכשלה')
+            setError(getRegisterErrorMessage(err))
         } finally {
             setIsSubmitting(false)
         }
@@ -57,8 +90,8 @@ export default function RegisterPage() {
     return (
         <section className="register-page">
             <div className="register-card">
-                <h1>יצירת חשבון</h1>
-                <p>הצטרפי אלינו והתחילי לגלות אירועים</p>
+                <h1>{config.title}</h1>
+                <p>{config.subtitle}</p>
 
                 <form onSubmit={handleSubmit}>
                     <label htmlFor="firstName">שם פרטי</label>
@@ -112,7 +145,7 @@ export default function RegisterPage() {
                         required
                     />
 
-                    {error && <p className="register-error">{error}</p>}
+                    {error && <p className="register-error" role="alert">{error}</p>}
 
                     <button type="submit" disabled={isSubmitting}>
                         {isSubmitting ? 'נרשמת...' : 'יצירת חשבון'}
@@ -120,8 +153,8 @@ export default function RegisterPage() {
                 </form>
 
                 <p className="register-login-link">
-                    כבר יש לך חשבון?{' '}
-                    <Link to="/login" state={{ from }}>
+                    {config.loginPrompt}{' '}
+                    <Link to={config.loginPath} state={{ from }}>
                         להתחברות
                     </Link>
                 </p>

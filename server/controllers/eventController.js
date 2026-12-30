@@ -1,14 +1,28 @@
-
-import mongoose from "mongoose";
-import Event from "../models/Event.js";
-import Seat from "../models/Seat.js";
-import SeatReservation from "../models/SeatReservation.js";
-import Hall from "../models/Hall.js";
-import Area from "../models/Area.js";
+import mongoose from 'mongoose'
+import Event, { PUBLISHED_FILTER } from '../models/Event.js'
+import Seat from '../models/Seat.js'
+import SeatReservation from '../models/SeatReservation.js'
+import Hall from '../models/Hall.js'
+import Area from '../models/Area.js'
+import {
+  parseReason,
+  hasEventEnded,
+  hasEventStarted,
+  getZoneToday,
+  getZoneTodayAsEventDate,
+  toPublicEvent,
+  withLifecycleInfo,
+  getPublicationStatus,
+  deleteEventWithSeats,
+  PUBLISHED_OR_PENDING_FILTER,
+  SALES_FIELDS,
+  getSalesStatus,
+  buildViewableEventFilter,
+} from '../utils/eventLifecycle.js'
 
 // יצירת מושבים עבור כנס חדש לפי מבנה האולם
 function buildEventSeats(hall, eventId) {
-  const seats = [];
+  const seats = []
 
   for (const zone of hall.zones) {
     for (const row of zone.rows) {
@@ -20,56 +34,249 @@ function buildEventSeats(hall, eventId) {
           seatNumber: seat.seatNumber,
           seatType: seat.seatType,
           isActive: true,
-        });
+        })
       }
     }
   }
 
-  return seats;
+  return seats
 }
 
-// בדיקה האם המשתמש רשאי לצפות באירוע
-function canViewEvent(event, user) {
-  if (!user) return false;
+// פורמט שעה HH:MM
+const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/
 
-  const isAdmin = user.role === "admin";
+// השדות היחידים שמפיק רשאי לעדכן בטיוטה.
+// status, publicationStatus, organizerId ו-hallId לעולם לא נלקחים מהבקשה
+const EDITABLE_FIELDS = [
+  'title',
+  'description',
+  'image',
+  'eventDate',
+  'startTime',
+  'endTime',
+  'pricingTiers',
+  'agenda',
+]
 
-  const isOwner =
-    user.role === "organizer" &&
-    String(event.organizerId) === String(user.userId);
+// תנאי לאירוע שהמפיק רשאי לשנות: שלו, במצב טיוטה ולא מבוטל.
+// משמש כתנאי בעדכון האטומי
+const editableDraftFilter = (id, userId) => ({
+  _id: id,
+  organizerId: userId,
+  publicationStatus: 'draft',
+  status: { $ne: 'cancelled' },
+})
 
-  const isPublished =
-    event.publicationStatus === "published" ||
-    event.publicationStatus === undefined;
+// בדיקת אזורי התמחור
+async function validatePricingTiers(pricingTiers) {
+  if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
+    return 'Event must have at least one pricing tier'
+  }
 
-  return isAdmin || isOwner || isPublished;
+  for (const tier of pricingTiers) {
+    if (
+      !tier ||
+      !tier.areaId ||
+      !mongoose.Types.ObjectId.isValid(tier.areaId) ||
+      !Number.isFinite(tier.price) ||
+      tier.price <= 0
+    ) {
+      return 'Each pricing tier must have a valid areaId and a positive price'
+    }
+  }
+
+  const areaIds = pricingTiers.map((tier) => String(tier.areaId))
+
+  if (new Set(areaIds).size !== areaIds.length) {
+    return 'An area can only appear once in pricing tiers'
+  }
+
+  const existingAreas = await Area.find({
+    _id: { $in: areaIds },
+  }).select('_id')
+
+  if (existingAreas.length !== areaIds.length) {
+    return 'One or more areas do not exist'
+  }
+
+  return null
 }
 
-// שליפת אירועים שפורסמו כולל פרטי האזורים והתמחור
-// שליפת אירועים שפורסמו עבור הקטלוג הציבורי
+// בדיקת השדות שנשלחו לעדכון טיוטה
+function validateEventUpdate(updateData, current) {
+  for (const field of ['title', 'description']) {
+    if (
+      updateData[field] !== undefined &&
+      (typeof updateData[field] !== 'string' || !updateData[field].trim())
+    ) {
+      return `${field} must be a non-empty string`
+    }
+  }
+
+  if (updateData.image !== undefined && typeof updateData.image !== 'string') {
+    return 'image must be a string'
+  }
+
+  if (updateData.eventDate !== undefined) {
+    const date = new Date(updateData.eventDate)
+
+    if (Number.isNaN(date.getTime())) {
+      return 'eventDate is not a valid date'
+    }
+
+    // לפי התאריך של היום בישראל
+    if (date.toISOString().slice(0, 10) < getZoneToday()) {
+      return 'eventDate must be in the future'
+    }
+  }
+
+  for (const field of ['startTime', 'endTime']) {
+    if (
+      updateData[field] !== undefined &&
+      (typeof updateData[field] !== 'string' || !TIME_REGEX.test(updateData[field]))
+    ) {
+      return `${field} must be in HH:MM format`
+    }
+  }
+
+  // השוואה בין שעת ההתחלה לשעת הסיום
+  const startTime = updateData.startTime ?? current.startTime
+  const endTime = updateData.endTime ?? current.endTime
+
+  if (TIME_REGEX.test(startTime || '') && TIME_REGEX.test(endTime || '') && endTime <= startTime) {
+    return 'endTime must be after startTime'
+  }
+
+  // אירוע שמתקיים היום חייב להתחיל בשעה עתידית
+  if (updateData.eventDate !== undefined || updateData.startTime !== undefined) {
+    const merged = {
+      eventDate: updateData.eventDate ?? current.eventDate,
+      startTime,
+    }
+
+    if (TIME_REGEX.test(startTime || '') && hasEventStarted(merged)) {
+      return 'eventDate must be in the future'
+    }
+  }
+
+  if (updateData.agenda !== undefined) {
+    if (!Array.isArray(updateData.agenda)) {
+      return 'agenda must be an array'
+    }
+
+    const invalidItem = updateData.agenda.some(
+      (item) =>
+        !item ||
+        typeof item.title !== 'string' ||
+        !item.title.trim() ||
+        (item.description !== undefined && typeof item.description !== 'string'),
+    )
+
+    if (invalidItem) {
+      return 'Each agenda item must have a title'
+    }
+  }
+
+  return null
+}
+
+// שדות חובה ביצירת כנס
+const REQUIRED_CREATE_FIELDS = ['title', 'description', 'eventDate', 'startTime', 'endTime']
+
+// בדיקת כנס חדש
+function validateNewEvent(body) {
+  for (const field of REQUIRED_CREATE_FIELDS) {
+    if (body?.[field] === undefined || body[field] === null || body[field] === '') {
+      return `${field} is required`
+    }
+  }
+
+  const data = {}
+
+  ;[...REQUIRED_CREATE_FIELDS, 'image', 'agenda'].forEach((field) => {
+    if (body[field] !== undefined) {
+      data[field] = body[field]
+    }
+  })
+
+  return validateEventUpdate(data, {})
+}
+
+// בירור הסיבה לכישלון פעולה של מפיק
+async function explainOrganizerFailure(id, userId, action) {
+  const event = await Event.findById(id).select(
+    'organizerId publicationStatus status eventDate startTime',
+  )
+
+  if (!event) {
+    return {
+      code: 404,
+      message: 'Event not found',
+    }
+  }
+
+  if (event.organizerId.toString() !== String(userId)) {
+    return {
+      code: 403,
+      message: 'You can only manage your own events',
+    }
+  }
+
+  if (event.status === 'cancelled') {
+    return {
+      code: 409,
+      message: 'Event is cancelled',
+    }
+  }
+
+  // אירוע ישן ללא השדה נחשב מפורסם
+  const publicationStatus = event.publicationStatus || 'published'
+
+  if (publicationStatus !== 'draft') {
+    return {
+      code: 409,
+      message: `Only draft events can be changed. Current status: ${publicationStatus}`,
+    }
+  }
+
+  if (action === 'submit' && hasEventStarted(event)) {
+    return {
+      code: 409,
+      message: 'Event date has already passed',
+    }
+  }
+
+  return {
+    code: 409,
+    message: 'Event state has changed. Please reload',
+  }
+}
+
+// השדות שהקטלוג ודף הבית מציגים
+const CATALOG_FIELDS = `_id title description image eventDate startTime endTime ${SALES_FIELDS}`
+
+// שליפת אירועים שפורסמו עבור הקטלוג הציבורי ודף הבית
 export const getEvents = async (req, res, next) => {
   try {
     const events = await Event.find({
-      status: "upcoming",
-      eventDate: { $gte: new Date() },
-      $or: [
-        { publicationStatus: "published" },
-        { publicationStatus: { $exists: false } },
-      ],
+      status: 'upcoming',
+      eventDate: { $gte: getZoneTodayAsEventDate() },
+      ...PUBLISHED_FILTER,
     })
-      .select("_id title description image eventDate startTime endTime")
+      .select(CATALOG_FIELDS)
       .sort({ eventDate: 1 })
-      .lean();
+      .lean()
+
+    const now = new Date()
 
     return res.status(200).json({
       count: events.length,
-      events,
-    });
-
+      events: events.map((event) => toPublicEvent(event, now)),
+    })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
+}
 
 // שליפת כל האירועים של המארגן המחובר
 export const getMyEvents = async (req, res, next) => {
@@ -78,81 +285,111 @@ export const getMyEvents = async (req, res, next) => {
       organizerId: req.user.userId,
     })
       .sort({ createdAt: -1 })
-      .populate("pricingTiers.areaId", "name capacity");
+      .populate('pricingTiers.areaId', 'name capacity')
+
+    const now = new Date()
 
     return res.status(200).json({
       count: events.length,
-      events,
-    });
+      events: events.map((event) => withLifecycleInfo(event, now)),
+    })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
+}
 
-// שליפת אירוע לפי מזהה כולל פרטי האזורים והתמחור
-// שליפת פרטי אירוע לאחר בדיקת הרשאות
-export const getEventById = async (req, res, next) => {
+// שליפת אירוע של המפיק המחובר בכל מצב
+export const getMyEventById = async (req, res, next) => {
   try {
-    const { id } = req.params;
+    const { id } = req.params
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({
-        message: "Event not found",
-      });
+        message: 'Event not found',
+      })
     }
 
-    const event = await Event.findById(id).populate(
-      "pricingTiers.areaId",
-      "name capacity"
-    );
+    const event = await Event.findOne({
+      _id: id,
+      organizerId: req.user.userId,
+    }).populate('pricingTiers.areaId', 'name capacity')
 
-    if (!event || !canViewEvent(event, req.user)) {
+    if (!event) {
       return res.status(404).json({
-        message: "Event not found",
-      });
+        message: 'Event not found',
+      })
     }
 
-    return res.status(200).json({ event });
-
+    return res.status(200).json({ event })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
+}
+
+// שליפת פרטי אירוע למשתמש מחובר בלבד
+export const getEventById = async (req, res, next) => {
+  try {
+    const { id } = req.params
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({
+        message: 'Event not found',
+      })
+    }
+
+    const event = await Event.findOne(buildViewableEventFilter(id, req.user))
+      .populate('pricingTiers.areaId', 'name capacity')
+      .lean()
+
+    if (!event) {
+      return res.status(404).json({
+        message: 'Event not found',
+      })
+    }
+
+    // הצגת פרטי האירוע ללא שדות פנימיים
+    return res.status(200).json({
+      event: toPublicEvent(event),
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
 
 // שליפת זמינות מושבים בזמן אמת לאירוע
 export const getEventAvailability = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const customerId = req.user?.userId;
+    const { id } = req.params
 
     // בדיקת תקינות מזהה האירוע
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
-        message: "Invalid event ID format",
-      });
+        message: 'Invalid event ID format',
+      })
     }
 
-    // שליפת האירוע, כולל מזהה האולם ופרטי אזורי התמחור
-    const event = await Event.findById(id)
-      .select("hallId pricingTiers organizerId publicationStatus")
-      .populate("pricingTiers.areaId", "name capacity");
+    // שליפת האירוע בהתאם להרשאות הצפייה ומצב המכירה
+    const event = await Event.findOne(buildViewableEventFilter(id, req.user))
+      .select(`hallId pricingTiers ${SALES_FIELDS}`)
+      .populate('pricingTiers.areaId', 'name capacity')
+      .lean()
 
-    if (!event || !canViewEvent(event, req.user)) {
+    if (!event) {
       return res.status(404).json({
-        message: "Event not found",
-      });
+        message: 'Event not found',
+      })
     }
 
     // שליפת מבנה האולם
-    const hall = await Hall.findById(event.hallId).lean();
+    const hall = await Hall.findById(event.hallId).lean()
 
     if (!hall) {
       return res.status(404).json({
-        message: "Hall not found",
-      });
+        message: 'Hall not found',
+      })
     }
 
-    const now = new Date();
+    const now = new Date()
 
     // שליפת המושבים והנעילות הפעילות במקביל
     const [seats, activeHolds] = await Promise.all([
@@ -162,32 +399,23 @@ export const getEventAvailability = async (req, res, next) => {
         eventId: id,
         expiresAt: { $gt: now },
       }).lean(),
-    ]);
+    ])
 
     // מיפוי נעילות לפי מזהה מושב
-    const holdBySeatId = new Map(
-      activeHolds.map((hold) => [
-        String(hold.seatId),
-        hold,
-      ])
-    );
+    const holdBySeatId = new Map(activeHolds.map((hold) => [String(hold.seatId), hold]))
+
+    const currentUserId = String(req.user?.userId ?? '')
 
     // בניית נתוני זמינות
     const availability = seats.map((seat) => {
-      const hold = holdBySeatId.get(String(seat._id));
+      const hold = holdBySeatId.get(String(seat._id))
 
-      const status = !seat.isActive
-        ? "occupied"
-        : hold
-          ? "held"
-          : "available";
+      const status = !seat.isActive ? 'occupied' : hold ? 'held' : 'available'
 
       // בדיקה האם המושב נעול עבור המשתמש המחובר
-      const isHeldByMe = Boolean(
-        status === "held" &&
-        customerId &&
-        String(hold.customerId) === String(customerId)
-      );
+      const heldByMe = Boolean(
+        status === 'held' && currentUserId && String(hold.customerId) === currentUserId,
+      )
 
       return {
         seatId: String(seat._id),
@@ -195,16 +423,19 @@ export const getEventAvailability = async (req, res, next) => {
         rowNumber: seat.row,
         seatNumber: seat.seatNumber,
         seatType: seat.seatType,
-        isAccessible: seat.seatType === "accessible",
+        isAccessible: seat.seatType === 'accessible',
         status,
-        isHeldByMe,
-        holdId: hold ? String(hold._id) : null,
-        holdExpiresAt: hold ? hold.expiresAt : null,
-        heldByCustomerId: hold
-          ? String(hold.customerId)
-          : null,
-      };
-    });
+
+        // תאימות לשני המימושים הקיימים בקליינט
+        isHeldByMe: heldByMe,
+        heldByMe,
+
+        // פרטי הנעילה מוחזרים רק לבעל הנעילה
+        holdId: heldByMe ? String(hold._id) : null,
+        holdExpiresAt: heldByMe ? hold.expiresAt : null,
+        heldByCustomerId: heldByMe ? currentUserId : null,
+      }
+    })
 
     // התאמת מבנה האולם למפת הישיבה
     const areas = hall.zones.map((zone) => ({
@@ -216,81 +447,62 @@ export const getEventAvailability = async (req, res, next) => {
         seats: row.seats.map((seat) => ({
           seatNumber: seat.seatNumber,
           seatType: seat.seatType,
-          isAccessible: seat.seatType === "accessible",
+          isAccessible: seat.seatType === 'accessible',
         })),
       })),
-    }));
+    }))
 
     return res.status(200).json({
       eventId: String(event._id),
+
+      // מצב המכירה והפרסום של האירוע
+      salesStatus: getSalesStatus(event, now),
+      publicationStatus: getPublicationStatus(event),
+
       pricingTiers: event.pricingTiers || [],
       areas,
       seats: availability,
-    });
-
+    })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
+}
 
-// יצירת אירוע חדש כטיוטה לאחר בדיקת תקינות האזורים והמחירים
+// יצירת אירוע חדש כטיוטה
 export const createEvent = async (req, res, next) => {
   try {
+    // בדיקת התאריך, השעות והתוכן
+    const validationError = validateNewEvent(req.body)
+
+    if (validationError) {
+      return res.status(400).json({
+        message: validationError,
+      })
+    }
+
     // חיפוש האולם שבו יתקיים האירוע
     const hall = await Hall.findOne({
-      name: "Main Hall",
-    });
+      name: 'Main Hall',
+    })
 
     if (!hall) {
       return res.status(500).json({
-        message: "Hall configuration not found",
-      });
+        message: 'Hall configuration not found',
+      })
     }
 
-    const pricingTiers = req.body.pricingTiers;
+    const pricingTiers = req.body.pricingTiers
 
-    // בדיקה שנשלחו אזורי תמחור
-    if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
+    // בדיקת אזורי התמחור
+    const pricingError = await validatePricingTiers(pricingTiers)
+
+    if (pricingError) {
       return res.status(400).json({
-        message: "Event must have at least one pricing tier",
-      });
+        message: pricingError,
+      })
     }
 
-    // בדיקה שכל אזור מכיל מזהה תקין ומחיר חיובי
-    for (const tier of pricingTiers) {
-      if (
-        !tier.areaId ||
-        !mongoose.Types.ObjectId.isValid(tier.areaId) ||
-        !Number.isFinite(tier.price) ||
-        tier.price <= 0
-      ) {
-        return res.status(400).json({
-          message:
-            "Each pricing tier must have a valid areaId and a positive price",
-        });
-      }
-    }
-
-    // בדיקה שאין אזור שמופיע יותר מפעם אחת
-    const areaIds = pricingTiers.map((tier) => String(tier.areaId));
-
-    if (new Set(areaIds).size !== areaIds.length) {
-      return res.status(400).json({
-        message: "An area can only appear once in pricing tiers",
-      });
-    }
-
-    // בדיקה שכל האזורים קיימים במסד הנתונים
-    const existingAreas = await Area.find({
-      _id: { $in: areaIds },
-    }).select("_id");
-
-    if (existingAreas.length !== areaIds.length) {
-      return res.status(400).json({
-        message: "One or more areas do not exist",
-      });
-    }
-
+    // רק שדות התוכן נלקחים מהבקשה
     const eventData = {
       title: req.body.title,
       description: req.body.description,
@@ -298,178 +510,345 @@ export const createEvent = async (req, res, next) => {
       eventDate: req.body.eventDate,
       startTime: req.body.startTime,
       endTime: req.body.endTime,
-      status: req.body.status || "upcoming",
       pricingTiers,
       agenda: req.body.agenda || [],
+      status: 'upcoming',
+      publicationStatus: 'draft',
       organizerId: req.user.userId,
       hallId: hall._id,
-      publicationStatus: "draft",
-    };
+    }
 
-    const newEvent = new Event(eventData);
+    const newEvent = new Event(eventData)
 
-    const seats = buildEventSeats(
-      hall,
-      newEvent._id
-    );
+    const seats = buildEventSeats(hall, newEvent._id)
 
     // יצירת האירוע והמושבים בטרנזקציה אחת
-    await mongoose.connection.transaction(
-      async (session) => {
-        await newEvent.save({ session });
+    await mongoose.connection.transaction(async (session) => {
+      await newEvent.save({ session })
 
-        await Seat.insertMany(seats, {
-          session,
-        });
-      }
-    );
+      await Seat.insertMany(seats, {
+        session,
+      })
+    })
 
     return res.status(201).json({
-      message: "Event created successfully",
+      message: 'Event created successfully',
       event: newEvent,
       seatsCreated: seats.length,
-    });
+    })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
-// פרסום אירוע קיים לאחר בדיקת הרשאות
-export const publishEvent = async (req, res, next) => {
-  try {
-    const { id } = req.params;
+}
 
-    // בדיקת תקינות מזהה האירוע
+// שליחת טיוטה לאישור המנהל
+export const submitForApproval = async (req, res, next) => {
+  try {
+    const { id } = req.params
+
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
-        message: "Invalid event ID",
-      });
+        message: 'Invalid event ID',
+      })
     }
 
-    const event = await Event.findById(id);
+    const now = new Date()
+
+    // בדיקה מדויקת של שעת ההתחלה בשעון ישראל
+    const current = await Event.findOne(editableDraftFilter(id, req.user.userId)).select(
+      'eventDate startTime',
+    )
+
+    if (current && hasEventStarted(current, now)) {
+      return res.status(409).json({
+        message: 'Event date has already passed',
+      })
+    }
+
+    const event = await Event.findOneAndUpdate(
+      {
+        ...editableDraftFilter(id, req.user.userId),
+        eventDate: {
+          $gte: getZoneTodayAsEventDate(now),
+        },
+      },
+      {
+        $set: {
+          publicationStatus: 'pending',
+          submittedAt: now,
+          rejectionReason: '',
+        },
+      },
+      { returnDocument: 'after' },
+    )
 
     if (!event) {
-      return res.status(404).json({
-        message: "Event not found",
-      });
+      const failure = await explainOrganizerFailure(id, req.user.userId, 'submit')
+
+      return res.status(failure.code).json({
+        message: failure.message,
+      })
     }
-
-    // רק מנהל או המארגן שיצר את האירוע רשאים לפרסם
-    const isAdmin = req.user.role === "admin";
-    const isOwner = event.organizerId.toString() === req.user.userId;
-
-    if (!isAdmin && !isOwner) {
-      return res.status(403).json({
-        message: "You can only publish your own events",
-      });
-    }
-
-    event.publicationStatus = "published";
-    await event.save();
 
     return res.status(200).json({
-      message: "Event published successfully",
+      message: 'Event submitted for approval',
       event,
-    });
+    })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
+}
 
-// עדכון אירוע לאחר בדיקת הרשאות ותקינות נתוני התמחור
+// עריכת טיוטה על ידי המפיק שיצר את האירוע
 export const updateEvent = async (req, res, next) => {
   try {
-    const { id } = req.params;
+    const { id } = req.params
+    const userId = req.user.userId
 
-    const event = await Event.findById(id);
-
-    if (!event) {
-      return res.status(404).json({
-        message: "Event not found",
-      });
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: 'Invalid event ID',
+      })
     }
 
-    const isAdmin = req.user.role === "admin";
-    const isOwner = event.organizerId.toString() === req.user.userId;
+    // איסוף השדות המותרים בלבד
+    const updateData = {}
 
-    if (!isAdmin && !isOwner) {
-      return res.status(403).json({
-        message: "You can only update your own events",
-      });
-    }
-
-    // בדיקת תקינות התמחור רק אם נשלח עדכון למחירים
-    if (req.body.pricingTiers !== undefined) {
-      const pricingTiers = req.body.pricingTiers;
-
-      if (!Array.isArray(pricingTiers) || pricingTiers.length === 0) {
-        return res.status(400).json({
-          message: "Event must have at least one pricing tier",
-        });
-      }
-
-      for (const tier of pricingTiers) {
-        if (
-          !tier.areaId ||
-          !mongoose.Types.ObjectId.isValid(tier.areaId) ||
-          !Number.isFinite(tier.price) ||
-          tier.price <= 0
-        ) {
-          return res.status(400).json({
-            message:
-              "Each pricing tier must have a valid areaId and a positive price",
-          });
-        }
-      }
-
-      const areaIds = pricingTiers.map((tier) => String(tier.areaId));
-
-      if (new Set(areaIds).size !== areaIds.length) {
-        return res.status(400).json({
-          message: "An area can only appear once in pricing tiers",
-        });
-      }
-
-      const existingAreas = await Area.find({
-        _id: { $in: areaIds },
-      }).select("_id");
-
-      if (existingAreas.length !== areaIds.length) {
-        return res.status(400).json({
-          message: "One or more areas do not exist",
-        });
-      }
-    }
-
-    const allowedFields = [
-      "title",
-      "description",
-      "image",
-      "eventDate",
-      "startTime",
-      "endTime",
-      "status",
-      "pricingTiers",
-    ];
-
-    const updateData = {};
-
-    allowedFields.forEach((field) => {
+    EDITABLE_FIELDS.forEach((field) => {
       if (req.body[field] !== undefined) {
-        updateData[field] = req.body[field];
+        updateData[field] = req.body[field]
       }
-    });
+    })
 
-    const updatedEvent = await Event.findByIdAndUpdate(
-      id,
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        message: 'No editable fields were provided',
+      })
+    }
+
+    // שליפת הטיוטה
+    const current = await Event.findOne(editableDraftFilter(id, userId)).select(
+      'eventDate startTime endTime',
+    )
+
+    if (!current) {
+      const failure = await explainOrganizerFailure(id, userId, 'update')
+
+      return res.status(failure.code).json({
+        message: failure.message,
+      })
+    }
+
+    const validationError = validateEventUpdate(updateData, current)
+
+    if (validationError) {
+      return res.status(400).json({
+        message: validationError,
+      })
+    }
+
+    // בדיקת התמחור מול האזורים הקיימים
+    if (updateData.pricingTiers !== undefined) {
+      const pricingError = await validatePricingTiers(updateData.pricingTiers)
+
+      if (pricingError) {
+        return res.status(400).json({
+          message: pricingError,
+        })
+      }
+    }
+
+    // עדכון אטומי של האירוע
+    const updatedEvent = await Event.findOneAndUpdate(
+      editableDraftFilter(id, userId),
       { $set: updateData },
-      { new: true, runValidators: true }
-    );
+      {
+        returnDocument: 'after',
+        runValidators: true,
+      },
+    )
+
+    if (!updatedEvent) {
+      const failure = await explainOrganizerFailure(id, userId, 'update')
+
+      return res.status(failure.code).json({
+        message: failure.message,
+      })
+    }
 
     return res.status(200).json({
-      message: "Event updated successfully",
+      message: 'Event updated successfully',
       event: updatedEvent,
-    });
+    })
   } catch (error) {
-    return next(error);
+    return next(error)
   }
-};
+}
+
+// מחיקת טיוטה על ידי המפיק שיצר אותה
+export const deleteDraftEvent = async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const userId = req.user.userId
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: 'Invalid event ID',
+      })
+    }
+
+    const result = await deleteEventWithSeats(editableDraftFilter(id, userId))
+
+    if (result === 'has-purchases') {
+      return res.status(409).json({
+        message: 'Event has orders or tickets and cannot be deleted',
+      })
+    }
+
+    if (result === 'not-matched') {
+      const failure = await explainOrganizerFailure(id, userId, 'delete')
+
+      return res.status(failure.code).json({
+        message: failure.message,
+      })
+    }
+
+    return res.status(200).json({
+      message: 'Event deleted successfully',
+      eventId: id,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+// בירור הסיבה לכישלון בקשת מחיקה
+async function explainDeletionRequestFailure(id, userId) {
+  const event = await Event.findById(id).select(
+    'organizerId publicationStatus status eventDate endTime deletionRequest',
+  )
+
+  if (!event) {
+    return {
+      code: 404,
+      message: 'Event not found',
+    }
+  }
+
+  if (event.organizerId.toString() !== String(userId)) {
+    return {
+      code: 403,
+      message: 'You can only manage your own events',
+    }
+  }
+
+  if (event.status === 'cancelled') {
+    return {
+      code: 409,
+      message: 'Event is cancelled',
+    }
+  }
+
+  if (hasEventEnded(event)) {
+    return {
+      code: 409,
+      message: 'Event has already ended',
+    }
+  }
+
+  if (getPublicationStatus(event) === 'draft') {
+    return {
+      code: 409,
+      message: 'Draft events can be deleted directly without a request',
+    }
+  }
+
+  if (event.deletionRequest?.status === 'pending') {
+    return {
+      code: 409,
+      message: 'A deletion request is already pending',
+    }
+  }
+
+  return {
+    code: 409,
+    message: 'Event state has changed. Please reload',
+  }
+}
+
+// בקשת מחיקה או ביטול של אירוע
+export const requestEventDeletion = async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const userId = req.user.userId
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: 'Invalid event ID',
+      })
+    }
+
+    const { reason, error } = parseReason(req.body)
+
+    if (error) {
+      return res.status(400).json({
+        message: error,
+      })
+    }
+
+    // אירוע שהסתיים לא ניתן לביטול
+    const current = await Event.findOne({
+      _id: id,
+      organizerId: userId,
+    }).select('status eventDate endTime')
+
+    if (current && hasEventEnded(current)) {
+      return res.status(409).json({
+        message: 'Event has already ended',
+      })
+    }
+
+    const now = new Date()
+
+    // יצירת בקשת מחיקה בעדכון אטומי
+    const event = await Event.findOneAndUpdate(
+      {
+        _id: id,
+        organizerId: userId,
+        status: {
+          $nin: ['cancelled', 'completed'],
+        },
+        'deletionRequest.status': {
+          $ne: 'pending',
+        },
+        ...PUBLISHED_OR_PENDING_FILTER,
+      },
+      {
+        $set: {
+          deletionRequest: {
+            status: 'pending',
+            reason,
+            requestedAt: now,
+            adminResponse: '',
+          },
+        },
+      },
+      { returnDocument: 'after' },
+    )
+
+    if (!event) {
+      const failure = await explainDeletionRequestFailure(id, userId)
+
+      return res.status(failure.code).json({
+        message: failure.message,
+      })
+    }
+
+    return res.status(200).json({
+      message: 'Deletion request submitted',
+      event,
+    })
+  } catch (error) {
+    return next(error)
+  }
+}

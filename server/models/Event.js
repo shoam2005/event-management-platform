@@ -37,6 +37,39 @@ const agendaItemSchema = new mongoose.Schema({
     },
 });
 
+// בקשת מחיקה/ביטול של המפיק לאירוע שממתין לאישור או שפורסם.
+// pending = ממתינה למנהל, approved = אושרה (האירוע בוטל), rejected = נדחתה
+const deletionRequestSchema = new mongoose.Schema(
+    {
+        status: {
+            type: String,
+            enum: ["pending", "approved", "rejected"],
+            required: true,
+        },
+        reason: {
+            type: String,
+            trim: true,
+            required: true,
+            maxlength: 500,
+        },
+        requestedAt: {
+            type: Date,
+            required: true,
+        },
+        // תגובת המנהל (סיבת הדחייה, או סיבת ביטול ישיר)
+        adminResponse: {
+            type: String,
+            trim: true,
+            default: "",
+            maxlength: 500,
+        },
+        respondedAt: {
+            type: Date,
+        },
+    },
+    { _id: false }
+);
+
 const eventSchema = new mongoose.Schema(
     {
         title: {
@@ -78,10 +111,47 @@ const eventSchema = new mongoose.Schema(
             enum: ["upcoming", "ongoing", "completed", "cancelled"],
             required: true,
         },
+        // draft = טיוטה (ניתנת לעריכה), pending = ממתין לאישור מנהל, published = פורסם
         publicationStatus: {
             type: String,
-            enum: ["draft", "published"],
+            enum: ["draft", "pending", "published"],
             default: "draft",
+        },
+        // סיבת הדחייה האחרונה של בקשת הפרסום (מתאפסת בשליחה מחדש)
+        rejectionReason: {
+            type: String,
+            trim: true,
+            default: "",
+            maxlength: 500,
+        },
+        // מועד שליחת הבקשה האחרונה לאישור
+        submittedAt: {
+            type: Date,
+        },
+        // בקשת המחיקה/הביטול האחרונה של המפיק (לא קיים אם לא נשלחה בקשה)
+        deletionRequest: {
+            type: deletionRequestSchema,
+            default: undefined,
+        },
+        // סיבת הביטול ומועדו (כאשר status = cancelled)
+        cancellationReason: {
+            type: String,
+            trim: true,
+            maxlength: 500,
+        },
+        cancelledAt: {
+            type: Date,
+        },
+        // מונה שמשמש כנעילה: כל שריון/רכישה בתוך טרנזקציה מגדילים אותו,
+        // כך שביטול מקביל של האירוע מתנגש בהם (ראו lockEventForSales)
+        salesLockVersion: {
+            type: Number,
+        },
+        // מונה שמשמש כנעילה בבדיקת האולם: אישור פרסום מגדיל אותו בכל
+        // האירועים האחרים באותו אולם ותאריך, כך ששני אישורים מקבילים
+        // של אירועים חופפים מתנגשים (ראו publishIfHallAvailable)
+        scheduleLockVersion: {
+            type: Number,
         },
         pricingTiers: {
             type: [pricingTierSchema],
@@ -108,5 +178,14 @@ const eventSchema = new mongoose.Schema(
 );
 
 const Event = mongoose.model("Event", eventSchema);
+
+// אירוע נחשב מפורסם אם הוא מסומן כך, או אם הוא אירוע ישן שנוצר
+// לפני שהשדה publicationStatus נוסף. מקור אחד לכל השאילתות
+export const PUBLISHED_FILTER = {
+    $or: [
+        { publicationStatus: "published" },
+        { publicationStatus: { $exists: false } },
+    ],
+};
 
 export default Event;

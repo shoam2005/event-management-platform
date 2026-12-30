@@ -1,8 +1,7 @@
+import AdminHallPage from './AdminHallPage.jsx'
+
+// נקודת הכניסה לעמוד ניהול האולם (/admin/halls).
+// התצוגה עצמה – מבנה האולם לקריאה בלבד – נמצאת ב-AdminHallPage
 export default function HallManagementPage() {
-  return (
-    <div>
-      <h1>ניהול אולמות (Admin)</h1>
-      <p>כאן מנהלת האולם תגדיר אזורים, שורות, מושבים ומחירים.</p>
-    </div>
-  )
+  return <AdminHallPage />
 }

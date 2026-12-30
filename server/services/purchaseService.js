@@ -3,14 +3,12 @@ import Payment from '../models/Payment.js'
 import Order from '../models/Order.js'
 import Ticket from '../models/Ticket.js'
 
-import {
-  confirmPurchaseRecords,
-  refundFailedPurchase,
-} from './paymentService.js'
+import { confirmPurchaseRecords, refundFailedPurchase } from './paymentService.js'
 
 import { updateSeatsAvailability } from './seatService.js'
 import { deleteHold } from './holdService.js'
 import { createTickets } from './ticketService.js'
+import { lockEventForSalesOrThrow } from '../utils/eventLifecycle.js'
 
 // יצירת תשובת הצלחה אחידה
 function successResult(payment, order, tickets) {
@@ -37,10 +35,7 @@ async function getCompletedPurchase(paymentId, orderId) {
     paymentId,
   })
 
-  if (
-    payment?.status !== 'success' ||
-    order?.status !== 'confirmed'
-  ) {
+  if (payment?.status !== 'success' || order?.status !== 'confirmed') {
     return null
   }
 
@@ -59,27 +54,17 @@ async function getCompletedPurchase(paymentId, orderId) {
 }
 
 // השלמת רכישה לאחר אימות התשלום
-export async function completePurchaseFlow(
-  payment,
-  order,
-  paymentResult,
-) {
+export async function completePurchaseFlow(payment, order, paymentResult) {
   let session
 
   // מניעת השלמה כפולה של אותה רכישה
-  const existingResult = await getCompletedPurchase(
-    payment._id,
-    order._id,
-  )
+  const existingResult = await getCompletedPurchase(payment._id, order._id)
 
   if (existingResult) {
     return existingResult
   }
 
-  if (
-    payment.status !== 'pending' ||
-    order.status !== 'pending'
-  ) {
+  if (payment.status !== 'pending' || order.status !== 'pending') {
     return {
       statusCode: 409,
       body: {
@@ -132,13 +117,11 @@ export async function completePurchaseFlow(
     let tickets
 
     await session.withTransaction(async () => {
+      // בדיקת מצב המכירה ונעילת האירוע
+      await lockEventForSalesOrThrow(order.eventId, session)
+
       // עדכון התשלום וההזמנה
-      await confirmPurchaseRecords(
-        payment._id,
-        order._id,
-        paymentResult,
-        session,
-      )
+      await confirmPurchaseRecords(payment._id, order._id, paymentResult, session)
 
       // בדיקת זמינות המושבים וסימונם כתפוסים
       // ניתן להשלים רכישה גם אם פג תוקף הנעילות
@@ -163,7 +146,6 @@ export async function completePurchaseFlow(
     })
 
     return successResult(payment, order, tickets)
-
   } catch (error) {
     console.error('Complete purchase error:', error)
 
@@ -178,10 +160,7 @@ export async function completePurchaseFlow(
     }
 
     // בדיקה אם בקשה מקבילה כבר השלימה את הרכישה
-    const completed = await getCompletedPurchase(
-      payment._id,
-      order._id,
-    )
+    const completed = await getCompletedPurchase(payment._id, order._id)
 
     if (completed) {
       return completed
@@ -189,17 +168,10 @@ export async function completePurchaseFlow(
 
     // ניסיון להחזיר את הכסף
     try {
-      const refundStatus = await refundFailedPurchase(
-        payment,
-        order,
-        paymentResult,
-      )
+      const refundStatus = await refundFailedPurchase(payment, order, paymentResult)
 
       if (refundStatus === 'not_claimed') {
-        const completed = await getCompletedPurchase(
-          payment._id,
-          order._id,
-        )
+        const completed = await getCompletedPurchase(payment._id, order._id)
 
         if (completed) {
           return completed
@@ -216,14 +188,10 @@ export async function completePurchaseFlow(
       return {
         statusCode: error.statusCode === 409 ? 409 : 500,
         body: {
-          message:
-            error.statusCode === 409
-              ? error.message
-              : 'Could not complete purchase',
+          message: error.statusCode === 409 ? error.message : 'Could not complete purchase',
           refundStatus,
         },
       }
-
     } catch (refundError) {
       console.error('Refund error:', refundError)
 
@@ -234,7 +202,6 @@ export async function completePurchaseFlow(
         },
       }
     }
-
   } finally {
     if (session) {
       await session.endSession()

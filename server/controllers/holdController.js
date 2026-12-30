@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import SeatReservation from '../models/SeatReservation.js'
 import Seat from '../models/Seat.js'
 import { deleteHold } from '../services/holdService.js'
+import { lockEventForSalesOrThrow } from '../utils/eventLifecycle.js'
 
 export async function createHold(req, res) {
   let session
@@ -77,6 +78,11 @@ export async function createHold(req, res) {
     let reservations
 
     await session.withTransaction(async () => {
+      // בדיקת מצב המכירה ונעילת האירוע
+      // פעולת הכתיבה הראשונה בטרנזקציה
+      // למניעת התנגשות עם ביטול או השהיית אירוע במקביל
+      await lockEventForSalesOrThrow(eventId, session)
+
       // בדיקת זמינות ועדכון גרסת המושבים
       // למניעת התנגשות עם השלמת רכישה במקביל
       const seatsUpdate = await Seat.updateMany(
@@ -91,6 +97,7 @@ export async function createHold(req, res) {
         { session },
       )
 
+      // בדיקה שכל המושבים עדיין זמינים
       if (seatsUpdate.matchedCount !== seatIds.length) {
         const seats = await Seat.find({
           _id: { $in: seatIds },
@@ -110,6 +117,7 @@ export async function createHold(req, res) {
 
       const now = new Date()
 
+      // נעילת מושבים למשך 10 דקות
       const expiresAt = new Date(now.getTime() + 10 * 60 * 1000)
 
       // מחיקת נעילות שפג תוקפן
@@ -205,6 +213,7 @@ export async function createHold(req, res) {
       reservations,
     })
   } catch (error) {
+    // טיפול בהתנגשות בין נעילות
     if (error.code === 11000) {
       return res.status(409).json({
         message: 'Some seats are already reserved',
@@ -212,6 +221,17 @@ export async function createHold(req, res) {
       })
     }
 
+    // אירוע שאינו פתוח למכירה או שאינו קיים
+    if (error.salesStatus || error.status === 404) {
+      return res.status(error.status).json({
+        message: error.message,
+        ...(error.salesStatus && {
+          salesStatus: error.salesStatus,
+        }),
+      })
+    }
+
+    // מושבים שאינם זמינים
     if (error.status === 409) {
       return res.status(409).json({
         message: error.message,

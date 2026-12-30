@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Ticket,
   Menu,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext.jsx';
+import { getDashboardPathByRole } from '../../utils/roleRoutes.js';
 import styles from './Navbar.module.css';
 
 export default function Navbar() {
@@ -21,7 +22,13 @@ export default function Navbar() {
   } = useAuth();
 
   const location = useLocation();
+  const navigate = useNavigate();
   const [openLocation, setOpenLocation] = useState(null);
+
+  // לוח הבקרה לפי תפקיד: מפיק → /organizer, מנהל → /admin, ללקוח אין
+  const dashboardPath = isAuthenticated
+    ? getDashboardPathByRole(user?.role)
+    : null;
 
   const isMenuOpen = openLocation === location.key;
 
@@ -31,7 +38,10 @@ export default function Navbar() {
     setOpenLocation(isMenuOpen ? null : location.key);
   };
 
+  // התנתקות ומעבר לדף הבית. בלי המעבר, יציאה מעמוד מוגן הייתה מפנה
+  // להתחברות עם כתובת העמוד כיעד, והמשתמש הבא שמתחבר היה מועבר אליו
   const handleLogout = () => {
+    navigate('/', { replace: true });
     logout();
     closeMenu();
   };
@@ -108,26 +118,26 @@ export default function Navbar() {
               </NavLink>
             )}
 
-            {isAuthenticated && user?.role === 'admin' && (
+            {/* ניהול האולמות נמצא בתוך לוח הבקרה של המנהל */}
+            {dashboardPath && (
               <NavLink
-                to="/admin/halls"
+                to={dashboardPath}
                 className={getLinkClass}
                 onClick={closeMenu}
               >
-                ניהול אולמות
+                לוח הבקרה
               </NavLink>
             )}
 
-            {isAuthenticated &&
-              ['admin', 'organizer'].includes(user?.role) && (
-                <NavLink
-                  to="/organizer"
-                  className={getLinkClass}
-                  onClick={closeMenu}
-                >
-                  לוח הבקרה
-                </NavLink>
-              )}
+            {!isAuthLoading && !isAuthenticated && (
+              <NavLink
+                to="/organizer/login"
+                className={getLinkClass}
+                onClick={closeMenu}
+              >
+                כניסת מפיקים
+              </NavLink>
+            )}
 
           </nav>
 

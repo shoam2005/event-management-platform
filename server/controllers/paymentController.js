@@ -7,7 +7,7 @@ import User from '../models/User.js'
 import Seat from '../models/Seat.js'
 import SeatReservation from '../models/SeatReservation.js'
 
-// services
+// Services
 import {
   validatePurchaseData,
   calculateAmount,
@@ -16,9 +16,11 @@ import {
 } from '../services/paymentService.js'
 
 import { createGrowPaymentProcess, verifyGrowPayment } from '../services/growService.js'
+
 import { validateSeatReservations } from '../services/seatService.js'
 import { completePurchaseFlow } from '../services/purchaseService.js'
 import { createOrder } from '../services/orderService.js'
+import { lockEventForSalesOrThrow } from '../utils/eventLifecycle.js'
 
 export async function createPurchase(req, res) {
   let session
@@ -86,6 +88,10 @@ export async function createPurchase(req, res) {
     session = await mongoose.startSession()
 
     await session.withTransaction(async () => {
+      // בדיקת מצב המכירה ונעילת האירוע
+      // פעולת הכתיבה הראשונה בטרנזקציה
+      await lockEventForSalesOrThrow(eventId, session)
+
       // בדיקת זמינות המושבים ומניעת התנגשות עם רכישה מקבילה
       const seatsUpdate = await Seat.updateMany(
         {
@@ -215,15 +221,21 @@ export async function createPurchase(req, res) {
       paymentUrl: growResponse.data.url,
     })
   } catch (error) {
-    console.error('Create purchase error:', error)
-    console.error('Error cause:', error.cause)
+    // טיפול באירוע שאינו פתוח למכירה,
+    // במושבים שאינם זמינים או בנעילות שפג תוקפן
+    const statusCode = error.statusCode ?? error.status
 
-    // טיפול במושבים או בנעילות שאינם זמינים
-    if (error.statusCode === 409) {
-      return res.status(409).json({
+    if (statusCode === 404 || statusCode === 409) {
+      return res.status(statusCode).json({
         message: error.message,
+        ...(error.salesStatus && {
+          salesStatus: error.salesStatus,
+        }),
       })
     }
+
+    console.error('Create purchase error:', error)
+    console.error('Error cause:', error.cause)
 
     return res.status(500).json({
       message: 'Error creating purchase',
@@ -251,7 +263,7 @@ export async function completePurchase(req, res) {
     // אימות מול Grow אם התשלום עדיין ממתין
     const paymentResult = payment.status === 'pending' ? await verifyGrowPayment(payment) : null
 
-    // הפעלת הלוגיקה המשותפת
+    // הפעלת לוגיקת השלמת הרכישה המשותפת
     const result = await completePurchaseFlow(payment, order, paymentResult)
 
     return res.status(result.statusCode).json(result.body)

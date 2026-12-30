@@ -4,22 +4,22 @@ import mongoose from 'mongoose'
 import Payment from '../models/Payment.js'
 import Order from '../models/Order.js'
 import User from '../models/User.js'
+import Seat from '../models/Seat.js'
+import SeatReservation from '../models/SeatReservation.js'
 
-// services
+// Services
 import {
   validatePurchaseData,
   calculateAmount,
   createPayment,
   validateCompletePurchase,
-  confirmPurchaseRecords,
-  refundFailedPurchase,
 } from '../services/paymentService.js'
 
 import { createGrowPaymentProcess, verifyGrowPayment } from '../services/growService.js'
-import { validateSeatReservations, updateSeatsAvailability } from '../services/seatService.js'
-import { createTickets } from '../services/ticketService.js'
+
+import { validateSeatReservations } from '../services/seatService.js'
+import { completePurchaseFlow } from '../services/purchaseService.js'
 import { createOrder } from '../services/orderService.js'
-import { deleteHold } from '../services/holdService.js'
 import { lockEventForSalesOrThrow } from '../utils/eventLifecycle.js'
 
 export async function createPurchase(req, res) {
@@ -37,7 +37,7 @@ export async function createPurchase(req, res) {
 
     const { customerId, eventId, seatIds } = validation.data
 
-    // 2. בדיקת תוקף נעילות המושבים
+    // 2. בדיקה ראשונית של תוקף נעילות המושבים
     const areSeatsReserved = await validateSeatReservations({
       eventId,
       customerId,
@@ -81,25 +81,59 @@ export async function createPurchase(req, res) {
       })
     }
 
-    // 4. יצירת תשלום והזמנה בטרנזקציה
+    // 4. חידוש נעילות ויצירת תשלום והזמנה בטרנזקציה
     let payment
     let order
 
     session = await mongoose.startSession()
 
     await session.withTransaction(async () => {
-      // נעילת האירוע למכירה ובדיקה חוזרת של השריונים באותה טרנזקציה שבה
-      // נוצרים התשלום וההזמנה – כך שביטול מקביל של האירוע או שריון
-      // שפג בינתיים לא יאפשרו ליצור הזמנה
+      // בדיקת מצב המכירה ונעילת האירוע
+      // פעולת הכתיבה הראשונה בטרנזקציה
       await lockEventForSalesOrThrow(eventId, session)
 
-      const stillReserved = await validateSeatReservations(
-        { eventId, customerId, seatIds },
-        session,
+      // בדיקת זמינות המושבים ומניעת התנגשות עם רכישה מקבילה
+      const seatsUpdate = await Seat.updateMany(
+        {
+          _id: { $in: seatIds },
+          eventId,
+          isActive: true,
+        },
+        {
+          $inc: { __v: 1 },
+        },
+        { session },
       )
 
-      if (!stillReserved) {
+      if (seatsUpdate.matchedCount !== seatIds.length) {
+        const error = new Error('Not all seats are available')
+        error.statusCode = 409
+        throw error
+      }
+
+      // הארכת הנעילות ל-11 דקות לפני המעבר לתשלום
+      const now = new Date()
+
+      const expiresAt = new Date(now.getTime() + 11 * 60 * 1000)
+
+      // חידוש נעילות תקפות של הלקוח בלבד
+      const reservationUpdate = await SeatReservation.updateMany(
+        {
+          eventId,
+          customerId,
+          seatId: { $in: seatIds },
+          expiresAt: { $gt: now },
+        },
+        {
+          $max: { expiresAt },
+        },
+        { session },
+      )
+
+      // וידוא שכל המושבים עדיין נעולים עבור הלקוח
+      if (reservationUpdate.matchedCount !== seatIds.length) {
         const error = new Error('Seat reservations are invalid or expired')
+
         error.statusCode = 409
         throw error
       }
@@ -130,15 +164,25 @@ export async function createPurchase(req, res) {
       await session.withTransaction(async () => {
         // עדכון סטטוס התשלום
         const paymentUpdate = await Payment.updateOne(
-          { _id: payment._id, status: 'pending' },
-          { $set: { status: 'failed' } },
+          {
+            _id: payment._id,
+            status: 'pending',
+          },
+          {
+            $set: { status: 'failed' },
+          },
           { session },
         )
 
         // עדכון סטטוס ההזמנה
         const orderUpdate = await Order.updateOne(
-          { _id: order._id, status: 'pending' },
-          { $set: { status: 'cancelled' } },
+          {
+            _id: order._id,
+            status: 'pending',
+          },
+          {
+            $set: { status: 'cancelled' },
+          },
           { session },
         )
 
@@ -177,12 +221,16 @@ export async function createPurchase(req, res) {
       paymentUrl: growResponse.data.url,
     })
   } catch (error) {
-    // אירוע שאינו פתוח למכירה, אירוע שלא קיים או שריון שפג
-    // (מתוך הטרנזקציה – לפני שנוצרו תשלום או הזמנה)
-    if (error.statusCode === 404 || error.statusCode === 409) {
-      return res.status(error.statusCode).json({
+    // טיפול באירוע שאינו פתוח למכירה,
+    // במושבים שאינם זמינים או בנעילות שפג תוקפן
+    const statusCode = error.statusCode ?? error.status
+
+    if (statusCode === 404 || statusCode === 409) {
+      return res.status(statusCode).json({
         message: error.message,
-        ...(error.salesStatus && { salesStatus: error.salesStatus }),
+        ...(error.salesStatus && {
+          salesStatus: error.salesStatus,
+        }),
       })
     }
 
@@ -200,15 +248,8 @@ export async function createPurchase(req, res) {
 }
 
 export async function completePurchase(req, res) {
-  let session
-  let payment
-  let order
-  let paymentResult
-  let paymentConfirmed = false
-  let purchaseCompleted = false
-
   try {
-    // 1. אימות נתוני הרכישה וההרשאות
+    // אימות המשתמש ובעלות על ההזמנה
     const validation = await validateCompletePurchase(req.body, req.user?.userId)
 
     if (!validation.valid) {
@@ -217,176 +258,20 @@ export async function completePurchase(req, res) {
       })
     }
 
-    payment = validation.data.payment
-    order = validation.data.order
+    const { payment, order } = validation.data
 
-    // 2. אימות התשלום מול Grow
-    paymentResult = await verifyGrowPayment(payment)
+    // אימות מול Grow אם התשלום עדיין ממתין
+    const paymentResult = payment.status === 'pending' ? await verifyGrowPayment(payment) : null
 
-    // התשלום עדיין ממתין לאישור
-    if (paymentResult?.status === 'pending') {
-      return res.status(202).json({
-        message: 'Payment is still pending',
-      })
-    }
+    // הפעלת לוגיקת השלמת הרכישה המשותפת
+    const result = await completePurchaseFlow(payment, order, paymentResult)
 
-    // בדיקת תקינות תוצאת האימות
-    if (!paymentResult || !['paid', 'amount_mismatch'].includes(paymentResult.status)) {
-      throw new Error('Unexpected payment verification result')
-    }
-
-    // בדיקת תקינות פרטי העסקה
-    if (
-      !Number.isFinite(paymentResult.amount) ||
-      paymentResult.amount < 0.01 ||
-      !paymentResult.transactionId ||
-      !paymentResult.transactionToken
-    ) {
-      throw new Error('Invalid payment transaction details')
-    }
-
-    // התקבל אישור על עסקה ששולמה
-    paymentConfirmed = true
-
-    // בדיקת התאמה בין הסכום ששולם לסכום ההזמנה
-    if (
-      paymentResult.status === 'amount_mismatch' ||
-      paymentResult.amount !== payment.amount ||
-      paymentResult.amount !== order.totalAmount
-    ) {
-      const error = new Error('Payment amount mismatch')
-      error.statusCode = 409
-      throw error
-    }
-
-    // 3. פתיחת טרנזקציה להשלמת הרכישה
-    session = await mongoose.startSession()
-
-    let tickets
-
-    await session.withTransaction(async () => {
-      // 3.0 נעילת האירוע למכירה – פעולת הכתיבה הראשונה בטרנזקציה.
-      // אם האירוע בוטל, הושהה או נסגר אחרי התשלום, הטרנזקציה מבוטלת,
-      // לא נוצרים כרטיסים, והתשלום עובר לטיפול ההחזר (refundFailedPurchase)
-      await lockEventForSalesOrThrow(order.eventId, session)
-
-      // 3.1 בדיקת תוקף נעילות המושבים
-      const areSeatsReserved = await validateSeatReservations(
-        {
-          eventId: order.eventId,
-          customerId: order.customerId,
-          seatIds: order.seatIds,
-        },
-        session,
-      )
-
-      if (!areSeatsReserved) {
-        const error = new Error('Seat reservations are invalid or expired')
-        error.statusCode = 409
-        throw error
-      }
-
-      // 3.2 עדכון התשלום וההזמנה
-      await confirmPurchaseRecords(payment._id, order._id, paymentResult, session)
-
-      // 3.3 סימון המושבים כתפוסים
-      await updateSeatsAvailability(order, session)
-
-      // 3.4 מחיקת נעילות המושבים
-      const deletedHolds = await deleteHold(
-        {
-          eventId: order.eventId,
-          customerId: order.customerId,
-          seatIds: order.seatIds,
-        },
-        session,
-      )
-
-      // בדיקה שכל הנעילות נמחקו
-      if (deletedHolds.deletedCount !== order.seatIds.length) {
-        throw new Error('Could not delete all seat reservations')
-      }
-
-      // 3.5 יצירת כרטיסים
-      tickets = await createTickets(order, session)
-
-      // בדיקה שנוצרו כל הכרטיסים
-      if (tickets.length !== order.seatIds.length) {
-        throw new Error('Could not create all tickets')
-      }
-    })
-
-    // הטרנזקציה הסתיימה בהצלחה
-    purchaseCompleted = true
-
-    // 4. החזרת תשובה לקליינט
-    return res.status(200).json({
-      message: 'Purchase completed successfully',
-      paymentId: payment._id,
-      orderId: order._id,
-      amount: payment.amount,
-      ticketIds: tickets.map((ticket) => ticket._id),
-      paymentStatus: 'success',
-      orderStatus: 'confirmed',
-    })
+    return res.status(result.statusCode).json(result.body)
   } catch (error) {
     console.error('Complete purchase error:', error)
-
-    // אם לא ידוע בוודאות האם הטרנזקציה הושלמה,
-    // לא מבצעים החזר לפני בירור
-    if (error.hasErrorLabel?.('UnknownTransactionCommitResult')) {
-      return res.status(503).json({
-        message: 'Purchase completion status is uncertain',
-      })
-    }
-
-    // אם התשלום הצליח אבל השלמת הרכישה נכשלה
-    if (paymentConfirmed && !purchaseCompleted) {
-      try {
-        const refundStatus = await refundFailedPurchase(payment, order, paymentResult)
-
-        // הרכישה כבר טופלה על ידי בקשה אחרת
-        if (refundStatus === 'not_claimed') {
-          return res.status(409).json({
-            message: 'Purchase status has changed',
-          })
-        }
-
-        return res.status(error.statusCode === 409 ? 409 : 500).json({
-          message: error.statusCode === 409 ? error.message : 'Could not complete purchase',
-          refundStatus,
-        })
-      } catch (refundError) {
-        console.error('Refund error:', refundError)
-
-        return res.status(503).json({
-          message: 'Purchase failed and refund requires verification',
-        })
-      }
-    }
-
-    // האימות המדומה חסום בסביבת ייצור (assertMockPaymentAllowed) –
-    // לא נוצרים כרטיסים וההזמנה נשארת ממתינה
-    if (error.statusCode === 503) {
-      return res.status(503).json({
-        message: error.message,
-      })
-    }
-
-    // טיפול בשגיאות אחרות
-    if (error.statusCode === 409) {
-      return res.status(409).json({
-        message: error.message,
-      })
-    }
 
     return res.status(500).json({
       message: 'Error completing purchase',
     })
-  } finally {
-    // סגירת ה-session
-    if (session) {
-      await session.endSession()
-    }
   }
 }

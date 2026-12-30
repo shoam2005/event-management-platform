@@ -34,7 +34,11 @@ const errorHandler = (err, req, res, _next) => {
 
 app.use(
   cors({
-    origin: ['http://localhost:5173', 'http://localhost:5174'],
+    origin: [
+      'http://localhost:5173',
+      'http://localhost:5174',
+      'https://noblehall-client.vercel.app',
+    ],
   }),
 )
 app.use(express.json())

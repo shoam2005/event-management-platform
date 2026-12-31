@@ -1,9 +1,9 @@
-
 import { useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getPostLoginTarget } from '../utils/roleRoutes.js'
 import './LoginPage.css'
+import LoadingSpinner from '../common/LoadingSpinner.jsx'
 
 // הטקסטים של כל סוג כניסה. הטופס והלוגיקה משותפים לשני המצבים
 const LOGIN_TEXTS = {
@@ -41,9 +41,7 @@ export default function LoginPage({ variant = 'customer' }) {
   // שאליה המשתמש ניסה להגיע לפני שהועבר להתחברות
   const location = useLocation()
   const from = location.state?.from
-  const successMessage = location.state?.registered
-    ? 'החשבון נוצר בהצלחה. אפשר להתחבר עכשיו'
-    : ''
+  const successMessage = location.state?.registered ? 'החשבון נוצר בהצלחה. אפשר להתחבר עכשיו' : ''
 
   // ניהול השדות והודעות השגיאה בטופס
   const [email, setEmail] = useState('')
@@ -80,7 +78,9 @@ export default function LoginPage({ variant = 'customer' }) {
         <p>{texts.subtitle}</p>
 
         {successMessage && !error && (
-          <p className="login-success" role="status">{successMessage}</p>
+          <p className="login-success" role="status">
+            {successMessage}
+          </p>
         )}
 
         <form onSubmit={handleSubmit}>
@@ -104,10 +104,21 @@ export default function LoginPage({ variant = 'customer' }) {
             required
           />
 
-          {error && <p className="login-error" role="alert">{error}</p>}
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
 
-          <button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'מתחבר...' : 'התחברות'}
+          <button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <LoadingSpinner inline />
+                מתחבר...
+              </>
+            ) : (
+              'התחברות'
+            )}
           </button>
         </form>
 

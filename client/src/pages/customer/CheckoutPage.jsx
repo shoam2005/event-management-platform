@@ -4,6 +4,7 @@ import { Timer, Clock, CalendarDays, Armchair, Receipt, Lock, ArrowRight } from 
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest, createSeatHold } from '../../services/api.js'
 import './CheckoutPage.css'
+import LoadingSpinner from '../../common/LoadingSpinner.jsx'
 
 const checkoutEventImage = '/images/noble-hall-ticket.png'
 
@@ -332,9 +333,17 @@ export default function CheckoutPage() {
             className="checkout-button checkout-button-primary"
             onClick={handleRenewHold}
             disabled={isRenewing || isPurchasing}
+            aria-busy={isRenewing}
             autoFocus
           >
-            {isRenewing ? 'בודק את זמינות המושבים...' : 'המשך הזמנה ונעילת המושבים מחדש'}
+            {isRenewing ? (
+              <>
+                <LoadingSpinner inline />
+                בודק את זמינות המושבים...
+              </>
+            ) : (
+              'המשך הזמנה ונעילת המושבים מחדש'
+            )}
           </button>
 
           <button
@@ -470,9 +479,19 @@ export default function CheckoutPage() {
                 className="checkout-button checkout-button-primary"
                 onClick={handlePaymentClick}
                 disabled={isExpired || isPurchasing || isRenewing}
+                aria-busy={isPurchasing}
               >
-                <Lock />
-                {isPurchasing ? 'יוצר הזמנה ומעביר לתשלום...' : 'מעבר לתשלום'}
+                {isPurchasing ? (
+                  <>
+                    <LoadingSpinner inline />
+                    מעביר לתשלום...
+                  </>
+                ) : (
+                  <>
+                    <Lock />
+                    מעבר לתשלום
+                  </>
+                )}
               </button>
 
               <button

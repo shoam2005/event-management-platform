@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest } from '../../services/api.js'
 import './MyTicketsPage.css'
+import LoadingSpinner from '../../common/LoadingSpinner.jsx'
 
 function MyTicketsPage() {
   const { token } = useAuth()
@@ -90,7 +91,7 @@ function MyTicketsPage() {
         </div>
 
         {loading ? (
-          <div className="tickets-message">טוען את האירועים שלך...</div>
+          <LoadingSpinner message="טוען את הכרטיסים שלך..." />
         ) : error ? (
           <div className="tickets-message error-message">{error}</div>
         ) : filteredOrders.length > 0 ? (

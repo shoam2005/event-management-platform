@@ -4,110 +4,160 @@
   width: 100%;
   max-width: 1250px;
   margin: 0 auto;
-  padding: 35px 24px;
+  padding: 35px 24px 50px;
+  box-sizing: border-box;
   color: var(--color-text);
   font-family: inherit;
 }
 
 /* פרטי האירוע */
 
-.event-info {
+.event-tickets-page .event-info {
   display: flex;
-  gap: 30px;
-  align-items: center;
-  margin-bottom: 45px;
-  padding: 25px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  margin-bottom: 36px;
+  padding: 0;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: 20px;
   box-shadow: var(--shadow-card);
 }
 
-.event-info-image {
-  width: 40%;
-  max-height: 300px;
+/* תמונת האירוע הגדולה */
+
+.event-tickets-page .event-info-image {
+  display: block;
+  width: 100%;
+  height: 340px;
+  max-height: none;
   object-fit: cover;
-  border-radius: 10px;
+  object-position: center;
+  border-radius: 0;
 }
 
-.event-info-content {
-  flex: 1;
+/* תוכן האירוע */
+
+.event-tickets-page .event-info-content {
+  padding: 30px 32px;
   min-width: 0;
 }
 
-.event-info-content h1 {
-  margin: 0 0 15px;
+.event-tickets-page .event-info-content h1 {
+  margin: 0 0 20px;
   color: var(--color-primary-dark);
-  font-size: 30px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
-.event-info-description {
-  margin: 0 0 25px;
+/* תיאור מיושר לשני הצדדים */
+
+.event-tickets-page .event-info-description {
+  margin: 0 0 26px;
   color: var(--color-text-secondary);
-  line-height: 1.8;
+  font-size: 17px;
+  line-height: 1.5;
+  text-align: justify;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
-.event-info-details {
+/* תאריך ושעות האירוע */
+
+.event-tickets-page .event-info-details {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 20px 35px;
+  gap: 18px 34px;
+  padding-top: 22px;
+  border-top: 1px solid var(--color-border);
 }
 
-.event-info-item {
+.event-tickets-page .event-info-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 11px;
+}
+
+.event-tickets-page .event-info-item + .event-info-item {
+  border-inline-start: 1px solid var(--color-border);
+  padding-inline-start: 30px;
+}
+
+.event-tickets-page .event-info-item > svg {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.event-tickets-page .event-info-item > div {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
-.event-info-item span {
+.event-tickets-page .event-info-item span {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
-.event-info-item strong {
-  color: var(--color-text);
-  font-size: 16px;
+.event-tickets-page .event-info-item strong {
+  color: var(--color-text-dark);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* אזור הכרטיסים */
 
-.tickets-section-header {
+.event-tickets-page .tickets-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 25px;
+  gap: 12px;
+  margin-bottom: 24px;
 }
 
-.tickets-section-header h2 {
+.event-tickets-page .tickets-section-header h2 {
   margin: 0;
-  color: var(--color-primary-dark);
-  font-size: 25px;
+  color: var(--color-text-dark);
+  font-size: 26px;
+  font-weight: 700;
 }
 
-.tickets-section-header span {
-  padding: 7px 15px;
-  border-radius: 20px;
+.event-tickets-page .tickets-section-header span {
+  padding: 7px 14px;
+  border-radius: 30px;
   background: var(--color-background-pink);
   color: var(--color-primary-dark);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.tickets-list {
-  display: flex;
-  flex-direction: column;
-  gap: 35px;
+/* שני כרטיסים בכל שורה */
+
+.event-tickets-page .tickets-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 
 /* כרטיס יחיד */
 
-.ticket-item {
+.event-tickets-page .ticket-item {
+  position: relative;
   width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+
+  /* התאמת גודל הכתב לרוחב הכרטיס עצמו */
+  container-type: inline-size;
 }
 
-.event-ticket {
+.event-tickets-page .event-ticket {
   position: relative;
   width: 100%;
   aspect-ratio: 1881 / 682;
@@ -117,9 +167,14 @@
   background: var(--color-surface);
   font-family: inherit;
   color: #5d1024;
+  transition: box-shadow 200ms ease;
 }
 
-.ticket-background {
+.event-tickets-page .ticket-item:hover .event-ticket {
+  box-shadow: var(--shadow-card-hover);
+}
+
+.event-tickets-page .ticket-background {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -129,28 +184,31 @@
 
 /* שדות הכרטיס בצד שמאל */
 
-.ticket-field {
+.event-tickets-page .ticket-field {
   position: absolute;
   padding: 0 1%;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  font-size: clamp(9px, 1.25vw, 16px);
+  font-size: clamp(5px, 1.45cqw, 16px);
   color: #5d1024;
   text-align: center;
   direction: rtl;
 }
 
 /* שם בעל הכרטיס */
-.ticket-name {
+
+.event-tickets-page .ticket-name {
   top: 11%;
   left: 0.7%;
   width: 23.5%;
   height: 13.7%;
 }
 
-.ticket-event {
+/* שם האירוע */
+
+.event-tickets-page .ticket-event {
   top: 32.6%;
   left: 0.7%;
   width: 23.5%;
@@ -161,7 +219,8 @@
 }
 
 /* תאריך האירוע */
-.ticket-date {
+
+.event-tickets-page .ticket-date {
   top: 54.3%;
   left: 0.7%;
   width: 23.5%;
@@ -169,7 +228,8 @@
 }
 
 /* אזור */
-.ticket-zone {
+
+.event-tickets-page .ticket-zone {
   top: 76.2%;
   left: 0.7%;
   width: 23.5%;
@@ -177,7 +237,8 @@
 }
 
 /* שורה */
-.ticket-row {
+
+.event-tickets-page .ticket-row {
   top: 84.8%;
   left: 0.7%;
   width: 11.3%;
@@ -185,20 +246,21 @@
 }
 
 /* מספר מושב */
-.ticket-seat {
+
+.event-tickets-page .ticket-seat {
   top: 84.8%;
   left: 12.6%;
   width: 11.6%;
   height: 6.7%;
 }
 
-.ticket-field-label {
+.event-tickets-page .ticket-field-label {
   font-size: inherit;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.ticket-field-value {
+.event-tickets-page .ticket-field-value {
   color: #292238;
   font-weight: 600;
   text-align: center;
@@ -209,7 +271,7 @@
 
 /* קוד QR */
 
-.ticket-qr {
+.event-tickets-page .ticket-qr {
   position: absolute;
   left: 42.3%;
   right: 42.5%;
@@ -222,21 +284,21 @@
   background: white;
 }
 
-.ticket-qr img {
+.event-tickets-page .ticket-qr img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
 
-.ticket-qr-placeholder {
-  font-size: clamp(20px, 4vw, 48px);
+.event-tickets-page .ticket-qr-placeholder {
+  font-size: clamp(10px, 4cqw, 48px);
   font-weight: 700;
   color: #5d1024;
 }
 
 /* מספר הכרטיס */
 
-.ticket-number {
+.event-tickets-page .ticket-number {
   position: absolute;
   left: 41%;
   top: 76%;
@@ -246,7 +308,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: clamp(7px, 1vw, 13px);
+  font-size: clamp(5px, 1.18cqw, 13px);
   font-weight: 600;
   color: #5d1024;
   white-space: nowrap;
@@ -254,53 +316,90 @@
 
 /* כרטיס שמומש */
 
-.event-ticket-used {
+.event-tickets-page .event-ticket-used {
   opacity: 0.5;
 }
 
-.ticket-used-label {
+.event-tickets-page .ticket-used-label {
   position: absolute;
   top: 40%;
   left: 62%;
-  padding: 10px 22px;
+  padding: 1cqw 2cqw;
   transform: rotate(-12deg);
-  border: 3px solid #5d1024;
+  border: 2px solid #5d1024;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.85);
   color: #5d1024;
-  font-size: clamp(12px, 2vw, 25px);
+  font-size: clamp(8px, 2.2cqw, 25px);
   font-weight: 800;
 }
 
-/* כפתור הורדה */
+/* כפתור הורדה מרחף ועגול */
 
-.ticket-download-button {
-  display: block;
-  margin: 15px 0 0 auto;
-  padding: 11px 22px;
-  border: none;
-  border-radius: 7px;
-  background: var(--color-primary-button);
-  color: var(--color-text-white);
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
+.event-tickets-page .ticket-download-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+
+  /* רקע שקוף ומטושטש */
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+
+  color: var(--color-primary-dark);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.18);
+
   cursor: pointer;
-  opacity: 1;
+
+  transition:
+    transform 200ms ease,
+    background 200ms ease,
+    box-shadow 200ms ease;
 }
 
-.ticket-download-button:hover {
-  transform: translateY(-2px);
-  filter: brightness(0.95);
+.event-tickets-page .ticket-download-button:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.06);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
 }
 
-.ticket-download-button:active {
-  transform: scale(0.97);
+.event-tickets-page .ticket-download-button svg {
+  transition: transform 200ms ease;
 }
 
-/* טעינה ושגיאות */
+.event-tickets-page .ticket-download-button:hover:not(:disabled) svg {
+  transform: translateY(2px);
+}
 
-.tickets-loading,
+.event-tickets-page .ticket-download-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.event-tickets-page .ticket-download-button:disabled {
+  cursor: wait;
+}
+
+.event-tickets-page .ticket-download-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* הודעות שגיאה */
+
 .tickets-error {
   padding: 60px 20px;
   text-align: center;
@@ -310,61 +409,111 @@
 
 /* התאמה למסכים קטנים */
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
   .event-tickets-page {
-    padding: 20px 12px;
+    padding: 24px 16px 36px;
   }
 
-  .event-info {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 16px;
+  .event-tickets-page .event-info {
+    margin-bottom: 28px;
+    border-radius: 16px;
   }
 
-  .event-info-image {
-    width: 100%;
-    max-height: 220px;
+  .event-tickets-page .event-info-image {
+    height: 240px;
   }
 
-  .event-info-content h1 {
-    font-size: 23px;
+  .event-tickets-page .event-info-content {
+    padding: 22px;
   }
 
-  .event-info-details {
-    gap: 15px;
+  .event-tickets-page .event-info-content h1 {
+    font-size: 25px;
   }
 
-  .tickets-section-header h2 {
-    font-size: 20px;
+  .event-tickets-page .event-info-description {
+    font-size: 14px;
   }
 
-  .ticket-field {
-    padding: 0 2px;
-    gap: 2px;
-    font-size: clamp(5px, 1.05vw, 9px);
+  .event-tickets-page .event-info-details {
+    gap: 20px;
   }
 
-  .ticket-field-label {
-    font-size: inherit;
+  .event-tickets-page .event-info-item + .event-info-item {
+    padding-inline-start: 0;
+    border: none;
   }
 
-  .ticket-number {
-    font-size: clamp(5px, 0.9vw, 9px);
+  .event-tickets-page .tickets-section-header h2 {
+    font-size: 22px;
   }
 
-  .ticket-used-label {
-    padding: 4px 8px;
-    border-width: 1px;
-  }
+  /* כרטיס אחד בכל שורה בנייד */
 
-  .ticket-download-button {
-    font-size: 13px;
-    padding: 9px 15px;
+  .event-tickets-page .tickets-list {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 }
+
+@media (max-width: 480px) {
+  .event-tickets-page .event-info-image {
+    height: 200px;
+  }
+
+  .event-tickets-page .event-info-content {
+    padding: 18px;
+  }
+
+  .event-tickets-page .event-info-content h1 {
+    font-size: 22px;
+  }
+
+  .event-tickets-page .event-info-item {
+    gap: 8px;
+  }
+
+  .event-tickets-page .event-info-item > svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .event-tickets-page .event-info-item strong {
+    font-size: 13px;
+  }
+
+  .event-tickets-page .ticket-download-button {
+    width: 35px;
+    height: 35px;
+    top: 8px;
+    right: 8px;
+  }
+
+  .event-tickets-page .ticket-download-button svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* התאמה להפחתת אנימציות */
+
+@media (prefers-reduced-motion: reduce) {
+  .event-tickets-page .event-ticket,
+  .event-tickets-page .ticket-download-button,
+  .event-tickets-page .ticket-download-button svg {
+    transition: none;
+  }
+
+  .event-tickets-page .ticket-download-button:hover:not(:disabled),
+  .event-tickets-page .ticket-download-button:hover:not(:disabled) svg,
+  .event-tickets-page .ticket-download-button:active:not(:disabled) {
+    transform: none;
+  }
+}
+
 /* מצב PDF – הצגת הכרטיס בלבד */
 
-.ticket-print-mode {
+.event-tickets-page.ticket-print-mode {
   width: 100%;
   max-width: none;
   margin: 0;
@@ -377,18 +526,70 @@
   display: none;
 }
 
-.ticket-print-mode .tickets-list {
+.event-tickets-page.ticket-print-mode .tickets-list {
   display: block;
 }
 
-.ticket-print-mode .ticket-item {
+.event-tickets-page.ticket-print-mode .ticket-item {
   width: 100%;
   max-width: none;
   margin: 0;
+  container-type: normal;
 }
 
-.ticket-print-mode .event-ticket {
+.event-tickets-page.ticket-print-mode .event-ticket {
   width: 100%;
   border-radius: 0;
   box-shadow: none;
+}
+
+/* שמירה על גדלי הטקסט המקוריים בהדפסה */
+
+.event-tickets-page.ticket-print-mode .ticket-field {
+  font-size: clamp(9px, 1.25vw, 16px);
+}
+
+.event-tickets-page.ticket-print-mode .ticket-number {
+  font-size: clamp(7px, 1vw, 13px);
+}
+
+.event-tickets-page.ticket-print-mode .ticket-qr-placeholder {
+  font-size: clamp(20px, 4vw, 48px);
+}
+
+.event-tickets-page.ticket-print-mode .ticket-used-label {
+  padding: 10px 22px;
+  border-width: 3px;
+  font-size: clamp(12px, 2vw, 25px);
+}
+
+@media (max-width: 700px) {
+  .event-tickets-page.ticket-print-mode .ticket-field {
+    padding: 0 2px;
+    gap: 2px;
+    font-size: clamp(5px, 1.05vw, 9px);
+  }
+
+  .event-tickets-page.ticket-print-mode .ticket-number {
+    font-size: clamp(5px, 0.9vw, 9px);
+  }
+
+  .event-tickets-page.ticket-print-mode .ticket-used-label {
+    padding: 4px 8px;
+    border-width: 1px;
+  }
+}
+
+.event-info-content {
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 48px);
+  box-sizing: border-box;
+}
+
+.event-info-description {
+  text-align: justify;
+  text-align-last: right;
+  line-height: 1.9;
 }

@@ -1,49 +1,32 @@
+import { Link } from 'react-router-dom'
+import { ArrowLeft, CalendarDays } from 'lucide-react'
 
-import { Link } from 'react-router-dom';
-import { ArrowLeft, CalendarDays } from 'lucide-react';
+import EventCard from '../events/EventCard.jsx'
+import styles from './HomeSections.module.css'
+import LoadingSpinner from '../../common/LoadingSpinner.jsx'
 
-import EventCard from '../events/EventCard.jsx';
-import styles from './HomeSections.module.css';
-
-export default function UpcomingEvents({
-  events,
-  loading,
-  error,
-}) {
-  const upcomingEvents = events.slice(0, 6);
+export default function UpcomingEvents({ events, loading, error }) {
+  const upcomingEvents = events.slice(0, 6)
 
   return (
-    <section
-      id="upcoming-events"
-      className={styles.upcoming}
-    >
-
+    <section id="upcoming-events" className={styles.upcoming}>
       <div className={styles.sectionHeader}>
-
         <div>
-          <span className={styles.sectionEyebrow}>
-            לא כדאי לפספס
-          </span>
+          <span className={styles.sectionEyebrow}>לא כדאי לפספס</span>
 
           <h2>הכנסים הקרובים</h2>
 
           <p>מצאו את החוויה הבאה שלכם</p>
         </div>
 
-        <Link
-          to="/events"
-          className={styles.viewAll}
-        >
+        <Link to="/events" className={styles.viewAll}>
           לכל האירועים
           <ArrowLeft size={18} aria-hidden="true" />
         </Link>
-
       </div>
 
       {loading ? (
-        <p className={styles.status} role="status">
-          טוען אירועים...
-        </p>
+        <LoadingSpinner message="טוען אירועים קרובים..." />
       ) : error ? (
         <p className={styles.status} role="alert">
           {error}
@@ -57,14 +40,10 @@ export default function UpcomingEvents({
       ) : (
         <div className={styles.eventsGrid}>
           {upcomingEvents.map((event) => (
-            <EventCard
-              key={event._id}
-              event={event}
-            />
+            <EventCard key={event._id} event={event} />
           ))}
         </div>
       )}
-
     </section>
-  );
+  )
 }

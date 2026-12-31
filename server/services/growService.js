@@ -40,9 +40,7 @@ export async function createGrowPaymentProcess(paymentId, amount, customer) {
   // כתובות חזרה ועדכון
   formData.append('successUrl', process.env.GROW_SUCCESS_URL)
   formData.append('cancelUrl', process.env.GROW_CANCEL_URL)
-
-  // יופעל לאחר שהשרת יהיה נגיש מבחוץ
-  // formData.append('notifyUrl', process.env.GROW_NOTIFY_URL)
+  formData.append('notifyUrl', process.env.GROW_NOTIFY_URL)
 
   // פרטי הלקוח
   const fullName = `${customer.firstName} ${customer.lastName}`

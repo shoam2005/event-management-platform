@@ -45,6 +45,10 @@ const orderSchema = new mongoose.Schema({
     required: true,
     default: 'pending',
   },
+  ticketEmailSent: {
+    type: Boolean,
+    default: false,
+  },
 }, {
   timestamps: true,
 })

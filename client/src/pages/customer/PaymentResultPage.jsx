@@ -190,7 +190,7 @@ export default function PaymentResultPage({ cancelled = false }) {
 
             <h1>הרכישה הושלמה בהצלחה!</h1>
 
-            <p>הכרטיסים שלך מוכנים וזמינים באזור האישי.</p>
+            <p>הכרטיסים שלך מוכנים! הם זמינים באזור האישי שלך ונשלחו גם לכתובת המייל שלך.</p>
 
             {Array.isArray(result?.ticketIds) && (
               <div className="payment-result-summary">

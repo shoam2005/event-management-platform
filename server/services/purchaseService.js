@@ -54,6 +54,14 @@ async function getCompletedPurchase(paymentId, orderId) {
     }
   }
 
+  if (!order.ticketEmailSent) {
+    try {
+      await emailPurchaseTickets(order, tickets)
+    } catch (emailError) {
+      console.error('Ticket email retry failed:', emailError)
+    }
+  }
+
   return successResult(payment, order, tickets)
 }
 
@@ -97,9 +105,22 @@ async function emailPurchaseTickets(order, tickets) {
   await sendTicketEmail({
     to: customer.email,
     subject: 'Your event tickets',
-    text: `Hello ${customer.firstName},\n\nYour tickets are attached to this email.\n\nEnjoy the event!`,
+    text: `שלום ${customer.firstName},
+
+תודה שרכשת כרטיסים דרך Noble Hall!
+
+מצורפים למייל זה הכרטיסים שלך לאירוע.
+יש להציג את הכרטיס בכניסה לאירוע.
+
+מאחלים לך בילוי מהנה!
+צוות Noble Hall`,
     attachments,
   })
+
+  await Order.updateOne(
+    { _id: order._id },
+    { $set: { ticketEmailSent: true } },
+  )
 }
 
 // השלמת רכישה לאחר אימות התשלום
@@ -164,7 +185,6 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
     session = await mongoose.startSession()
 
     let tickets
-
     await session.withTransaction(async () => {
       // בדיקת מצב המכירה ונעילת האירוע
       await lockEventForSalesOrThrow(order.eventId, session)

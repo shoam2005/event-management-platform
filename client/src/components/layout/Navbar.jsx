@@ -46,7 +46,7 @@ export default function Navbar() {
           aria-label={`${SITE_NAME} - דף הבית`}
         >
           <img
-            src="/images/noble-hall-logo.png"
+            src="/images/noble-hall-logo 3.png"
             alt={SITE_NAME}
             className={styles.logoImage}
           />{' '}

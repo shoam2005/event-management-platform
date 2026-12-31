@@ -1,22 +1,22 @@
 import { useParams, Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
+import { ArrowRight, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { fetchEventById } from '../services/api.js'
 import SalesNotice from '../components/events/SalesNotice.jsx'
 import { getSalesNotice } from '../utils/eventStatus.js'
-import './EventDetailsPage.css'
 import LoadingSpinner from '../common/LoadingSpinner.jsx'
+import './EventDetailsPage.css'
 
 export default function EventDetailsPage() {
   const { id } = useParams()
   const { token, isAuthLoading, logout } = useAuth()
 
-  // שמירת פרטי האירוע ומצבי העמוד
   const [event, setEvent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  // שליפת פרטי האירוע לפי המזהה שבכתובת
+  // שליפת פרטי האירוע
   useEffect(() => {
     if (isAuthLoading || !token) return
 
@@ -72,79 +72,89 @@ export default function EventDetailsPage() {
     return <p className="details-message">האירוע לא נמצא.</p>
   }
 
-  // אירוע שאינו פתוח למכירה: מציגים הודעה במקום הקישור לבחירת מושבים
-  // (ההודעות משותפות למפת הישיבה – utils/eventStatus.js)
   const salesNotice = getSalesNotice(event.salesStatus, event.publicationStatus)
 
   return (
-    <div className="event-details-page">
-      <div className="details-image">
-        {event.image ? (
-          <img src={event.image} alt={event.title} />
-        ) : (
-          <div className="details-image-placeholder">תמונת האירוע</div>
-        )}
+    <div className="event-details-page" dir="rtl">
+      {/* כפתור חזרה - למעלה בצד ימין */}
+      <div className="details-top-actions">
+        <Link className="back-link" to="/events">
+          <ArrowRight size={18} aria-hidden="true" />
+          חזרה
+        </Link>
       </div>
 
-      <div className="details-content">
-        <p className="details-eyebrow">פרטי האירוע</p>
-
-        <h1 className="event-details-title">{event.title}</h1>
-
-        <p className="event-details-description">{event.description}</p>
-
-        <div className="event-info">
-          <div className="event-info-item">
-            <span>תאריך האירוע</span>
-            <strong>{new Date(event.eventDate).toLocaleDateString('he-IL')}</strong>
-          </div>
-
-          <div className="event-info-item">
-            <span>שעות האירוע</span>
-            <strong>
-              {event.startTime} - {event.endTime}
-            </strong>
-          </div>
+      {/* כרטיסיית האירוע */}
+      <div className="details-card">
+        {/* תמונת האירוע */}
+        <div className="details-image">
+          {event.image ? (
+            <img src={event.image} alt={event.title} />
+          ) : (
+            <div className="details-image-placeholder">תמונת האירוע</div>
+          )}
         </div>
 
-        {/* סדר היום של האירוע */}
-        {event.agenda && event.agenda.length > 0 && (
-          <section className="agenda-section">
-            <h2>סדר היום</h2>
+        <div className="details-content">
+          <p className="details-eyebrow">פרטי האירוע</p>
 
-            <div className="agenda-list">
-              {event.agenda.map((item, index) => (
-                <div className="agenda-item" key={item._id || index}>
-                  <h3>
-                    {index + 1}. {item.title}
-                  </h3>
+          <h1 className="event-details-title">{event.title}</h1>
 
-                  {item.description && <p>{item.description}</p>}
-                </div>
-              ))}
+          <p className="event-details-description">{event.description}</p>
+
+          {/* תאריך ושעות האירוע */}
+          <div className="details-meta-grid">
+            <div className="details-meta-item">
+              <span>תאריך האירוע</span>
+
+              <strong>{new Date(event.eventDate).toLocaleDateString('he-IL')}</strong>
             </div>
-          </section>
-        )}
 
-        {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה.
-                    נתוני האירוע עוברים ב-state למפת הישיבה ומשם ל-Checkout */}
-        {salesNotice ? (
-          <SalesNotice
-            salesStatus={event.salesStatus}
-            publicationStatus={event.publicationStatus}
-          />
-        ) : (
-          <Link className="seating-link" to={`/events/${event._id}/seating`} state={{ event }}>
-            לבחירת מושבים
-            <span>←</span>
-          </Link>
-        )}
+            <div className="details-meta-item">
+              <span>שעות האירוע</span>
 
-        {/* חזרה לקטלוג האירועים */}
-        <Link className="back-link" to="/events">
-          חזרה לקטלוג האירועים
-          <span>←</span>
-        </Link>
+              <strong>
+                <bdi>
+                  {event.startTime} - {event.endTime}
+                </bdi>
+              </strong>
+            </div>
+          </div>
+
+          {/* סדר היום */}
+          {event.agenda && event.agenda.length > 0 && (
+            <section className="agenda-section">
+              <h2>סדר היום</h2>
+
+              <div className="agenda-list">
+                {event.agenda.map((item, index) => (
+                  <div className="agenda-item" key={item._id || index}>
+                    <h3>
+                      {index + 1}. {item.title}
+                    </h3>
+
+                    {item.description && <p>{item.description}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* כפתור בחירת מושבים - למטה במרכז */}
+          <div className="details-actions">
+            {salesNotice ? (
+              <SalesNotice
+                salesStatus={event.salesStatus}
+                publicationStatus={event.publicationStatus}
+              />
+            ) : (
+              <Link className="seating-link" to={`/events/${event._id}/seating`} state={{ event }}>
+                לבחירת מושבים
+                <ArrowLeft className="seating-link-arrow" size={20} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

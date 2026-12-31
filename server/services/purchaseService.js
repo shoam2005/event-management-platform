@@ -2,6 +2,10 @@ import mongoose from 'mongoose'
 import Payment from '../models/Payment.js'
 import Order from '../models/Order.js'
 import Ticket from '../models/Ticket.js'
+import User from '../models/User.js'
+import jwt from 'jsonwebtoken'
+import { generateTicketPDF } from './ticketPdfService.js'
+import { sendTicketEmail } from './emailService.js'
 
 import { confirmPurchaseRecords, refundFailedPurchase } from './paymentService.js'
 
@@ -51,6 +55,51 @@ async function getCompletedPurchase(paymentId, orderId) {
   }
 
   return successResult(payment, order, tickets)
+}
+
+async function emailPurchaseTickets(order, tickets) {
+  const customer = await User.findById(order.customerId).select(
+    'firstName lastName email',
+  )
+
+  if (!customer?.email) {
+    throw new Error('Customer email not found')
+  }
+
+  const clientOrigin = process.env.CLIENT_ORIGIN
+
+  const token = jwt.sign(
+    {
+      userId: order.customerId.toString(),
+      role: 'customer',
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: '5m' },
+  )
+
+  const attachments = []
+
+  for (const ticket of tickets) {
+    const pdfBuffer = await generateTicketPDF({
+      ticketId: ticket._id.toString(),
+      customerId: order.customerId,
+      clientOrigin,
+      token,
+    })
+
+    attachments.push({
+      filename: `ticket-${ticket._id}.pdf`,
+      content: pdfBuffer,
+      contentType: 'application/pdf',
+    })
+  }
+
+  await sendTicketEmail({
+    to: customer.email,
+    subject: 'Your event tickets',
+    text: `Hello ${customer.firstName},\n\nYour tickets are attached to this email.\n\nEnjoy the event!`,
+    attachments,
+  })
 }
 
 // השלמת רכישה לאחר אימות התשלום
@@ -144,6 +193,12 @@ export async function completePurchaseFlow(payment, order, paymentResult) {
         throw new Error('Could not create all tickets')
       }
     })
+
+    try {
+      await emailPurchaseTickets(order, tickets)
+    } catch (emailError) {
+      console.error('Ticket email failed:', emailError)
+    }
 
     return successResult(payment, order, tickets)
   } catch (error) {

@@ -130,3 +130,34 @@
     max-height: 150px;
   }
 }
+
+/* מצב טעינה בכפתור סיכום ההזמנה */
+
+.checkoutButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.checkoutButton:disabled {
+  background: #263449;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.checkoutButton[aria-busy='true'] {
+  opacity: 0.85;
+  cursor: wait;
+}
+
+/* השבתת הסרת מושבים בזמן נעילה */
+.removeButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.removeButton:disabled:hover {
+  background: transparent;
+  color: #94a3b8;
+}

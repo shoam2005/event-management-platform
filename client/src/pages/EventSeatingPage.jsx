@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 
 import SeatingMap, { buildSeatKey } from '../components/seatingMap/SeatingMap.jsx'
@@ -29,7 +29,6 @@ function buildPriceByZone(pricingTiers) {
 
   for (const tier of pricingTiers) {
     const zoneName = tier.areaId?.name || tier.zoneName || tier.area
-
     const zoneCode = getZoneCode(zoneName)
     const price = Number(tier.price)
 
@@ -124,6 +123,12 @@ export default function EventSeatingPage() {
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
+
+  // מצב הטעינה במעבר לסיכום ההזמנה
+  const [isProceeding, setIsProceeding] = useState(false)
+
+  // מניעת הפעלה כפולה של נעילת המושבים
+  const proceedingRef = useRef(false)
 
   // טעינת מבנה האולם וזמינות המושבים
   const loadAvailability = useCallback(
@@ -242,6 +247,9 @@ export default function EventSeatingPage() {
   // בחירה או ביטול בחירה של מושב
   const handleToggleSeat = useCallback(
     (seat) => {
+      // מניעת שינוי הבחירה בזמן נעילת המושבים
+      if (proceedingRef.current) return
+
       if (!isOpenForSales || !seat.seatId) return
 
       const key = buildSeatKey(seat.zoneName, seat.rowNumber, seat.seatNumber)
@@ -269,12 +277,21 @@ export default function EventSeatingPage() {
 
   // הסרת מושב מתוך סל הבחירה
   const handleRemoveSeat = (seatId) => {
+    // מניעת הסרת מושב בזמן נעילת המושבים
+    if (proceedingRef.current) return
+
     setSelectedSeats((prev) => prev.filter((seat) => seat.seatId !== seatId))
   }
 
   // נעילת המושבים ומעבר לסיכום ההזמנה
   const handleProceedToCheckout = async () => {
-    if (!isOpenForSales || !selectedSeats.length) return
+    if (!isOpenForSales || !selectedSeats.length || proceedingRef.current) {
+      return
+    }
+
+    // הפעלת מצב טעינה ומניעת לחיצות כפולות
+    proceedingRef.current = true
+    setIsProceeding(true)
 
     try {
       // המושבים שהמשתמש בחר
@@ -304,6 +321,10 @@ export default function EventSeatingPage() {
     } catch (err) {
       await loadAvailability()
       setError(err.message || 'שגיאה בנעילת המושבים')
+    } finally {
+      // סיום מצב הטעינה
+      proceedingRef.current = false
+      setIsProceeding(false)
     }
   }
 
@@ -335,6 +356,7 @@ export default function EventSeatingPage() {
           selectedSeats={selectedSeats}
           onRemoveSeat={handleRemoveSeat}
           onProceedToCheckout={handleProceedToCheckout}
+          isProceeding={isProceeding}
         />
       )}
     </section>

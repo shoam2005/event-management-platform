@@ -1,102 +1,205 @@
-
 .footer {
   width: 100%;
-  background: var(--color-text-dark);
-  color: var(--color-text-white);
   direction: rtl;
   text-align: right;
+  color: var(--color-text-dark);
+  background: linear-gradient(135deg, #ffffff 0%, #faf4f8 100%);
+  border-top: 1px solid var(--color-border-price);
 }
 
 .container {
-  max-width: 1280px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 48px 32px 20px;
+  padding: 36px 32px 0;
   box-sizing: border-box;
 }
 
+/* מבנה הפוטר */
+
 .columns {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  align-items: start;
   gap: 48px;
-  padding-bottom: 36px;
+  padding-bottom: 32px;
 }
 
+/* אזור המותג */
+
 .brand {
-  max-width: 350px;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
 }
+
+/* לוגו */
 
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  color: var(--color-text-white);
+  justify-content: center;
+  padding: 10px 18px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
   text-decoration: none;
-  font-size: 32px;
+  box-shadow: 0 5px 24px #71215e0c;
+  transition: box-shadow 200ms ease;
+}
+
+.logo:hover {
+  box-shadow: 0 5px 24px #71215e20;
+}
+
+.logoImage {
+  display: block;
+  height: 94px;
+  width: auto;
+  max-width: 175px;
+  object-fit: contain;
 }
 
 .brand p {
-  color: var(--color-background);
+  margin: 0;
+  max-width: 310px;
+  color: var(--color-text-secondary);
   font-size: 14px;
   line-height: 1.9;
 }
+
+/* עמודות ניווט */
 
 .column {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 13px;
+  gap: 14px;
+  min-width: 0;
+  padding: 8px 26px 12px 0;
+  border-right: 1px solid var(--color-border-price);
 }
 
 .column h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
+  position: relative;
+  margin: 0 0 12px;
+  padding-bottom: 12px;
+  font-size: 18px;
   font-weight: 600;
-  color: var(--color-text-white);
+  color: var(--color-primary-dark);
 }
+
+/* קו דקורטיבי מתחת לכותרת */
+
+.column h3::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 28px;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--color-primary);
+}
+
+/* קישורים */
 
 .column a,
 .column span {
-  color: var(--color-background);
+  color: var(--color-text-secondary);
   font-size: 14px;
   text-decoration: none;
+  line-height: 1.6;
+}
+
+.column a {
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
 }
 
 .column a:hover {
-  color: var(--color-text-white);
-  text-decoration: underline;
+  color: var(--color-primary-dark);
+  transform: translateX(-4px);
 }
 
 .footer a:focus-visible {
-  outline: 2px solid var(--color-background);
+  outline: 2px solid var(--color-primary);
   outline-offset: 4px;
 }
 
+/* זכויות יוצרים */
+
 .bottom {
-  padding-top: 20px;
-  border-top: 1px solid var(--color-text-message);
-  color: var(--color-background);
+  padding: 20px 12px;
+  border-top: 1px solid var(--color-border-price);
+  color: var(--color-text-muted);
   font-size: 12px;
   text-align: center;
+  line-height: 1.6;
 }
+
+/* התאמה לטאבלטים ולניידים */
 
 @media (max-width: 700px) {
   .container {
-    padding: 32px 24px 20px;
+    padding: 28px 24px 0;
   }
 
   .columns {
     grid-template-columns: 1fr 1fr;
     gap: 28px;
+    padding-bottom: 24px;
   }
 
   .brand {
     grid-column: 1 / -1;
+    max-width: 100%;
+    align-items: center;
+    text-align: center;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--color-border-price);
+  }
+
+  .logoImage {
+    height: 82px;
+  }
+
+  .column {
+    border-right: none;
+    padding: 0;
+  }
+
+  .column h3 {
+    font-size: 16px;
   }
 }
 
 @media (max-width: 380px) {
+  .container {
+    padding: 24px 16px 0;
+  }
+
   .columns {
-    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .column a,
+  .column span {
+    font-size: 13px;
+  }
+}
+
+/* התאמה להפחתת אנימציות */
+
+@media (prefers-reduced-motion: reduce) {
+  .logo,
+  .column a {
+    transition: none;
+  }
+
+  .column a:hover {
+    transform: none;
   }
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest } from '../../services/api.js'
 import './MyTicketsPage.css'
+import LoadingSpinner from '../../common/LoadingSpinner.jsx'
 
 function MyTicketsPage() {
   const { token } = useAuth()
@@ -64,6 +65,7 @@ function MyTicketsPage() {
 
           <div className="tickets-search-input">
             <span aria-hidden="true">⌕</span>
+
             <input
               id="ticket-search"
               type="text"
@@ -89,45 +91,59 @@ function MyTicketsPage() {
         </div>
 
         {loading ? (
-          <div className="tickets-message">טוען את האירועים שלך...</div>
+          <LoadingSpinner message="טוען את הכרטיסים שלך..." />
         ) : error ? (
           <div className="tickets-message error-message">{error}</div>
         ) : filteredOrders.length > 0 ? (
           <div className="booked-events-grid">
             {filteredOrders.map((order) => (
               <article className="booked-event-card" key={order.eventId}>
-                <div className="booked-event-content">
+                {/* תמונת האירוע וכותרת */}
+                <div className="booked-event-cover">
                   {order.image ? (
-                    <img className="booked-event-image" src={order.image} alt={order.title} />
+                    <img
+                      className="booked-event-image"
+                      src={order.image}
+                      alt={order.title}
+                      loading="lazy"
+                    />
                   ) : (
-                    <div className="booked-event-image image-placeholder">אין תמונה</div>
+                    <div className="booked-event-placeholder">
+                      <span aria-hidden="true">♧</span>
+                    </div>
                   )}
 
-                  <div className="booked-event-details">
-                    <h3>{order.title}</h3>
+                  <div className="booked-event-overlay" />
 
-                    <div className="event-information">
-                      <span>
-                        <span aria-hidden="true">▦</span>
-                        {formatDate(order.eventDate)}
-                      </span>
-
-                      <span>
-                        <span aria-hidden="true">♧</span>
-                        {order.ticketsCount} כרטיסים
-                      </span>
-                    </div>
-                  </div>
+                  <h3 className="booked-event-title">{order.title}</h3>
                 </div>
 
-                <footer className="booked-event-footer">
-                  <span className="ticket-count-label">{order.ticketsCount} כרטיסים לאירוע</span>
+                {/* פרטי האירוע */}
+                <div className="booked-event-details">
+                  <div className="booked-event-meta">
+                    <span>
+                      <span className="meta-icon" aria-hidden="true">
+                        ▦
+                      </span>
+                      {formatDate(order.eventDate)}
+                    </span>
 
-                  <Link to={`/my-tickets/${order.eventId}`} className="view-tickets-link">
-                    צפייה בכרטיסים
-                    <span aria-hidden="true">←</span>
-                  </Link>
-                </footer>
+                    <span>
+                      <span className="meta-icon" aria-hidden="true">
+                        ♧
+                      </span>
+                      {order.ticketsCount} {order.ticketsCount === 1 ? 'כרטיס' : 'כרטיסים'}
+                    </span>
+                  </div>
+
+                  {/* מעבר לכרטיסים */}
+                  <footer className="booked-event-footer">
+                    <Link to={`/my-tickets/${order.eventId}`} className="view-tickets-link">
+                      צפייה בכרטיסים
+                      <span aria-hidden="true">←</span>
+                    </Link>
+                  </footer>
+                </div>
               </article>
             ))}
           </div>

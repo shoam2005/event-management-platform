@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiRequest } from '../../services/api.js'
+import LoadingSpinner from '../../common/LoadingSpinner.jsx'
 import './PaymentResultPage.css'
 
 // קבלת מזהה התשלום שנשמר לפני המעבר ל-Grow
@@ -173,11 +174,9 @@ export default function PaymentResultPage({ cancelled = false }) {
         {/* בדיקת התשלום */}
         {status === 'checking' && (
           <>
-            <div className="payment-result-spinner" aria-hidden="true" />
-
             <h1>בודקים את התשלום שלך</h1>
 
-            <p role="status">אנא המתינו לאישור הרכישה מהשרת.</p>
+            <LoadingSpinner message="אנא המתינו לאישור הרכישה מהשרת." />
           </>
         )}
 

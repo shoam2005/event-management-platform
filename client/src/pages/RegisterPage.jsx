@@ -1,8 +1,8 @@
-
 import { useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { apiRequest } from '../services/api.js'
 import './RegisterPage.css'
+import LoadingSpinner from '../common/LoadingSpinner.jsx'
 
 // ההגדרות של כל סוג הרשמה. התפקיד עצמו נקבע בשרת לפי הנתיב, לא בטופס
 const REGISTER_CONFIG = {
@@ -34,131 +34,142 @@ function getRegisterErrorMessage(err) {
 }
 
 export default function RegisterPage({ variant = 'customer' }) {
-    const config = REGISTER_CONFIG[variant] || REGISTER_CONFIG.customer
+  const config = REGISTER_CONFIG[variant] || REGISTER_CONFIG.customer
 
-    // ניהול פרטי ההרשמה והודעות המערכת
-    const [formData, setFormData] = useState({
-        firstName: '',
-        lastName: '',
-        email: '',
-        password: '',
-        phone: '',
-    })
+  // ניהול פרטי ההרשמה והודעות המערכת
+  const [formData, setFormData] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+    phone: '',
+  })
 
-    const [error, setError] = useState('')
-    const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-    const navigate = useNavigate()
-    const location = useLocation()
-    const from = location.state?.from
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from
 
-    // עדכון השדה שהמשתמש שינה
-    const handleChange = (event) => {
-        const { name, value } = event.target
+  // עדכון השדה שהמשתמש שינה
+  const handleChange = (event) => {
+    const { name, value } = event.target
 
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value,
-        }))
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }))
+  }
+
+  // שליחת פרטי ההרשמה לשרת
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      await apiRequest(config.endpoint, {
+        method: 'POST',
+        body: formData,
+      })
+
+      // מעבר לדף ההתחברות המתאים עם הודעת הצלחה,
+      // תוך שמירת כתובת היעד המקורית (from) לאחר ההתחברות
+      navigate(config.loginPath, {
+        state: { registered: true, from },
+        replace: true,
+      })
+    } catch (err) {
+      setError(getRegisterErrorMessage(err))
+    } finally {
+      setIsSubmitting(false)
     }
+  }
 
-    // שליחת פרטי ההרשמה לשרת
-    const handleSubmit = async (event) => {
-        event.preventDefault()
-        setError('')
-        setIsSubmitting(true)
+  return (
+    <section className="register-page">
+      <div className="register-card">
+        <h1>{config.title}</h1>
+        <p>{config.subtitle}</p>
 
-        try {
-            await apiRequest(config.endpoint, {
-                method: 'POST',
-                body: formData,
-            })
+        <form onSubmit={handleSubmit}>
+          <label htmlFor="firstName">שם פרטי</label>
+          <input
+            id="firstName"
+            name="firstName"
+            type="text"
+            value={formData.firstName}
+            onChange={handleChange}
+            required
+          />
 
-            // מעבר לדף ההתחברות המתאים עם הודעת הצלחה,
-            // תוך שמירת כתובת היעד המקורית (from) לאחר ההתחברות
-            navigate(config.loginPath, {
-                state: { registered: true, from },
-                replace: true,
-            })
-        } catch (err) {
-            setError(getRegisterErrorMessage(err))
-        } finally {
-            setIsSubmitting(false)
-        }
-    }
+          <label htmlFor="lastName">שם משפחה</label>
+          <input
+            id="lastName"
+            name="lastName"
+            type="text"
+            value={formData.lastName}
+            onChange={handleChange}
+            required
+          />
 
-    return (
-        <section className="register-page">
-            <div className="register-card">
-                <h1>{config.title}</h1>
-                <p>{config.subtitle}</p>
+          <label htmlFor="email">אימייל</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+          />
 
-                <form onSubmit={handleSubmit}>
-                    <label htmlFor="firstName">שם פרטי</label>
-                    <input
-                        id="firstName"
-                        name="firstName"
-                        type="text"
-                        value={formData.firstName}
-                        onChange={handleChange}
-                        required
-                    />
+          <label htmlFor="password">סיסמה</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            value={formData.password}
+            onChange={handleChange}
+            minLength={6}
+            required
+          />
 
-                    <label htmlFor="lastName">שם משפחה</label>
-                    <input
-                        id="lastName"
-                        name="lastName"
-                        type="text"
-                        value={formData.lastName}
-                        onChange={handleChange}
-                        required
-                    />
+          <label htmlFor="phone">טלפון</label>
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            value={formData.phone}
+            onChange={handleChange}
+            required
+          />
 
-                    <label htmlFor="email">אימייל</label>
-                    <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        value={formData.email}
-                        onChange={handleChange}
-                        required
-                    />
+          {error && (
+            <p className="register-error" role="alert">
+              {error}
+            </p>
+          )}
 
-                    <label htmlFor="password">סיסמה</label>
-                    <input
-                        id="password"
-                        name="password"
-                        type="password"
-                        value={formData.password}
-                        onChange={handleChange}
-                        minLength={6}
-                        required
-                    />
+          <button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <LoadingSpinner inline />
+                יוצר חשבון...
+              </>
+            ) : (
+              'יצירת חשבון'
+            )}
+          </button>
+        </form>
 
-                    <label htmlFor="phone">טלפון</label>
-                    <input
-                        id="phone"
-                        name="phone"
-                        type="tel"
-                        value={formData.phone}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    {error && <p className="register-error" role="alert">{error}</p>}
-
-                    <button type="submit" disabled={isSubmitting}>
-                        {isSubmitting ? 'נרשמת...' : 'יצירת חשבון'}
-                    </button>
-                </form>
-
-                <p className="register-login-link">
-                    {config.loginPrompt}{' '}
-                    <Link to={config.loginPath} state={{ from }}>
-                        להתחברות
-                    </Link>
-                </p>
-            </div>
-        </section>
-    )
+        <p className="register-login-link">
+          {config.loginPrompt}{' '}
+          <Link to={config.loginPath} state={{ from }}>
+            להתחברות
+          </Link>
+        </p>
+      </div>
+    </section>
+  )
 }

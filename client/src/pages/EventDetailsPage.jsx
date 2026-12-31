@@ -1,165 +1,151 @@
-import { useParams, Link } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { useAuth } from "../context/AuthContext.jsx";
-import { fetchEventById } from "../services/api.js";
-import SalesNotice from "../components/events/SalesNotice.jsx";
-import { getSalesNotice } from "../utils/eventStatus.js";
-import "./EventDetailsPage.css";
+import { useParams, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext.jsx'
+import { fetchEventById } from '../services/api.js'
+import SalesNotice from '../components/events/SalesNotice.jsx'
+import { getSalesNotice } from '../utils/eventStatus.js'
+import './EventDetailsPage.css'
+import LoadingSpinner from '../common/LoadingSpinner.jsx'
 
 export default function EventDetailsPage() {
-    const { id } = useParams();
-    const { token, isAuthLoading, logout } = useAuth();
+  const { id } = useParams()
+  const { token, isAuthLoading, logout } = useAuth()
 
-    // שמירת פרטי האירוע ומצבי העמוד
-    const [event, setEvent] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+  // שמירת פרטי האירוע ומצבי העמוד
+  const [event, setEvent] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-    // שליפת פרטי האירוע לפי המזהה שבכתובת
-    useEffect(() => {
-        if (isAuthLoading || !token) return;
+  // שליפת פרטי האירוע לפי המזהה שבכתובת
+  useEffect(() => {
+    if (isAuthLoading || !token) return
 
-        let active = true;
+    let active = true
 
-        const fetchEvent = async () => {
-            setLoading(true);
-            setError("");
-            setEvent(null);
+    const fetchEvent = async () => {
+      setLoading(true)
+      setError('')
+      setEvent(null)
 
-            try {
-                const data = await fetchEventById(id, token);
+      try {
+        const data = await fetchEventById(id, token)
 
-                if (active) {
-                    setEvent(data.event);
-                }
+        if (active) {
+          setEvent(data.event)
+        }
+      } catch (err) {
+        if (!active) return
 
-            } catch (err) {
-                if (!active) return;
+        if (err.status === 401) {
+          logout()
+          return
+        }
 
-                if (err.status === 401) {
-                    logout();
-                    return;
-                }
-
-                if (err.status === 404) {
-                    setError("האירוע לא נמצא.");
-                } else {
-                    setError("אירעה שגיאה בטעינת האירוע.");
-                }
-
-            } finally {
-                if (active) {
-                    setLoading(false);
-                }
-            }
-        };
-
-        fetchEvent();
-
-        return () => {
-            active = false;
-        };
-
-    }, [id, token, isAuthLoading, logout]);
-
-    if (loading) {
-        return <p className="details-message">טוען פרטי אירוע...</p>;
+        if (err.status === 404) {
+          setError('האירוע לא נמצא.')
+        } else {
+          setError('אירעה שגיאה בטעינת האירוע.')
+        }
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
     }
 
-    if (error) {
-        return <p className="details-message">{error}</p>;
+    fetchEvent()
+
+    return () => {
+      active = false
     }
+  }, [id, token, isAuthLoading, logout])
 
-    if (!event) {
-        return <p className="details-message">האירוע לא נמצא.</p>;
-    }
+  if (loading) {
+    return <LoadingSpinner message="טוען פרטי אירוע..." />
+  }
 
-    // אירוע שאינו פתוח למכירה: מציגים הודעה במקום הקישור לבחירת מושבים
-    // (ההודעות משותפות למפת הישיבה – utils/eventStatus.js)
-    const salesNotice = getSalesNotice(event.salesStatus, event.publicationStatus);
+  if (error) {
+    return <p className="details-message">{error}</p>
+  }
 
-    return (
-        <div className="event-details-page">
-            <div className="details-image">
-                {event.image ? (
-                    <img src={event.image} alt={event.title} />
-                ) : (
-                    <div className="details-image-placeholder">
-                        תמונת האירוע
-                    </div>
-                )}
-            </div>
+  if (!event) {
+    return <p className="details-message">האירוע לא נמצא.</p>
+  }
 
-            <div className="details-content">
-                <p className="details-eyebrow">פרטי האירוע</p>
+  // אירוע שאינו פתוח למכירה: מציגים הודעה במקום הקישור לבחירת מושבים
+  // (ההודעות משותפות למפת הישיבה – utils/eventStatus.js)
+  const salesNotice = getSalesNotice(event.salesStatus, event.publicationStatus)
 
-                <h1 className="event-details-title">{event.title}</h1>
+  return (
+    <div className="event-details-page">
+      <div className="details-image">
+        {event.image ? (
+          <img src={event.image} alt={event.title} />
+        ) : (
+          <div className="details-image-placeholder">תמונת האירוע</div>
+        )}
+      </div>
 
-                <p className="event-details-description">
-                    {event.description}
-                </p>
+      <div className="details-content">
+        <p className="details-eyebrow">פרטי האירוע</p>
 
-                <div className="event-info">
-                    <div className="event-info-item">
-                        <span>תאריך האירוע</span>
-                        <strong>
-                            {new Date(event.eventDate).toLocaleDateString("he-IL")}
-                        </strong>
-                    </div>
+        <h1 className="event-details-title">{event.title}</h1>
 
-                    <div className="event-info-item">
-                        <span>שעות האירוע</span>
-                        <strong>
-                            {event.startTime} - {event.endTime}
-                        </strong>
-                    </div>
-                </div>
+        <p className="event-details-description">{event.description}</p>
 
-                {/* סדר היום של האירוע */}
-                {event.agenda && event.agenda.length > 0 && (
-                    <section className="agenda-section">
-                        <h2>סדר היום</h2>
+        <div className="event-info">
+          <div className="event-info-item">
+            <span>תאריך האירוע</span>
+            <strong>{new Date(event.eventDate).toLocaleDateString('he-IL')}</strong>
+          </div>
 
-                        <div className="agenda-list">
-                            {event.agenda.map((item, index) => (
-                                <div className="agenda-item" key={item._id || index}>
-                                    <h3>
-                                        {index + 1}. {item.title}
-                                    </h3>
-
-                                    {item.description && (
-                                        <p>{item.description}</p>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-                )}
-
-                {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה.
-                    נתוני האירוע עוברים ב-state למפת הישיבה ומשם ל-Checkout */}
-                {salesNotice ? (
-                    <SalesNotice
-                        salesStatus={event.salesStatus}
-                        publicationStatus={event.publicationStatus}
-                    />
-                ) : (
-                    <Link
-                        className="seating-link"
-                        to={`/events/${event._id}/seating`}
-                        state={{ event }}
-                    >
-                        לבחירת מושבים
-                        <span>←</span>
-                    </Link>
-                )}
-
-                {/* חזרה לקטלוג האירועים */}
-                <Link className="back-link" to="/events">
-                    חזרה לקטלוג האירועים
-                    <span>←</span>
-                </Link>
-            </div>
+          <div className="event-info-item">
+            <span>שעות האירוע</span>
+            <strong>
+              {event.startTime} - {event.endTime}
+            </strong>
+          </div>
         </div>
-    );
+
+        {/* סדר היום של האירוע */}
+        {event.agenda && event.agenda.length > 0 && (
+          <section className="agenda-section">
+            <h2>סדר היום</h2>
+
+            <div className="agenda-list">
+              {event.agenda.map((item, index) => (
+                <div className="agenda-item" key={item._id || index}>
+                  <h3>
+                    {index + 1}. {item.title}
+                  </h3>
+
+                  {item.description && <p>{item.description}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* מעבר למפת הישיבה – רק כשהאירוע פתוח למכירה.
+                    נתוני האירוע עוברים ב-state למפת הישיבה ומשם ל-Checkout */}
+        {salesNotice ? (
+          <SalesNotice
+            salesStatus={event.salesStatus}
+            publicationStatus={event.publicationStatus}
+          />
+        ) : (
+          <Link className="seating-link" to={`/events/${event._id}/seating`} state={{ event }}>
+            לבחירת מושבים
+            <span>←</span>
+          </Link>
+        )}
+
+        {/* חזרה לקטלוג האירועים */}
+        <Link className="back-link" to="/events">
+          חזרה לקטלוג האירועים
+          <span>←</span>
+        </Link>
+      </div>
+    </div>
+  )
 }
